@@ -11,6 +11,16 @@
   <meta name="description" content="See what bill is due next, what leaves your account in the next 30 days, and how much to set aside each month.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='5' fill='%230a6b6b'/%3E%3Crect x='3' y='5' width='26' height='8' rx='4' fill='%23085757'/%3E%3Crect x='9' y='17' width='5' height='5' rx='1' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // Counts page visits on the published site only, so local runs and tests make no outside requests.
+    if (location.hostname.endsWith(".github.io")) {
+      const counter = document.createElement("script");
+      counter.async = true;
+      counter.src = "https://gc.zgo.at/count.js";
+      counter.dataset.goatcounter = "https://billcalendar.goatcounter.com/count";
+      document.head.appendChild(counter);
+    }
+  </script>
 </head>
 <body>
   <div class="page">
@@ -184,13 +194,27 @@
 
           <section class="data-group" aria-labelledby="csv-title">
             <h3 id="csv-title">Spreadsheet</h3>
-            <p class="data-hint">Export to a CSV file, or fill in the template and import it.</p>
-            <div class="data-actions">
-              <button type="button" class="btn btn-quiet" id="csv-export">Export CSV</button>
-              <button type="button" class="btn btn-quiet" id="csv-import">Import CSV</button>
-              <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
-            </div>
+            <ol class="data-steps">
+              <li>
+                <p>Download the template.</p>
+                <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
+              </li>
+              <li>
+                <p>Fill in one row per bill. For How often, write Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months or Yearly. Save it as CSV.</p>
+              </li>
+              <li>
+                <p>Import it. You see every row before anything is added.</p>
+                <button type="button" class="btn btn-quiet" id="csv-import">Import CSV</button>
+              </li>
+            </ol>
             <p class="data-message" id="csv-message" hidden></p>
+            <p class="data-hint data-hint-after">Your own sheet works too if it has columns for Name, Amount, How often and Next due. Bill, Cost, Frequency or Due date also work, and extra columns are ignored.</p>
+            <div class="data-export">
+              <p class="data-hint">Already added bills here? Take them to a spreadsheet.</p>
+              <div class="data-actions">
+                <button type="button" class="btn btn-quiet" id="csv-export">Export CSV</button>
+              </div>
+            </div>
           </section>
 
           <section class="data-group" aria-labelledby="calendar-title">
@@ -213,7 +237,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>Free and private. Nothing leaves this browser.</p>
+      <p>Free and private. Your bills never leave this browser. Page visits are counted, without cookies.</p>
     </footer>
   </div>
 

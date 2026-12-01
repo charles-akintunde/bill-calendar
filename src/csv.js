@@ -86,16 +86,22 @@ export function toCsv(bills, todayIso) {
     editableDueDate(bill, todayIso).value,
     plainAmount(monthlyEquivalent(bill)),
   ]);
-  return BOM + [CSV_HEADERS, ...rows].map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';
+  return csvText([CSV_HEADERS, ...rows]);
 }
 
+function csvText(table) {
+  return BOM + table.map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';
+}
+
+const TEMPLATE_HEADERS = ['Name', 'Amount', 'How often', 'Next due'];
 const TEMPLATE_BILLS = [
   { name: 'Rent', amountCents: 180000, cadence: 'monthly', nextDue: '2027-01-01' },
   { name: 'Car insurance', amountCents: 144000, cadence: 'yearly', nextDue: '2027-03-15' },
 ];
 
 export function csvTemplate() {
-  return toCsv(TEMPLATE_BILLS, TEMPLATE_BILLS[0].nextDue);
+  const rows = TEMPLATE_BILLS.map((bill) => [bill.name, plainAmount(bill.amountCents), CADENCES[bill.cadence].label, bill.nextDue]);
+  return csvText([TEMPLATE_HEADERS, ...rows]);
 }
 
 export function detectDelimiter(text) {

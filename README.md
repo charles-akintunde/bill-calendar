@@ -41,7 +41,7 @@ First time only: `npx playwright install chromium`.
 
 ## Privacy and hosting
 
-Bills are stored in this browser's localStorage, which belongs to the whole origin, not to one page. If the app is hosted on a shared address such as `yourname.github.io`, every page and project on that address can read the same storage, so host it on an address of its own if you want it kept apart. Nothing is sent anywhere: there are no network requests after the page files load. Event titles in the calendar file include amounts, so do not import that file into a shared calendar.
+Bills are stored in this browser's localStorage, which belongs to the whole origin, not to one page. If the app is hosted on a shared address such as `yourname.github.io`, every page and project on that address can read the same storage, so host it on an address of its own if you want it kept apart. Bills are never sent anywhere. On the published github.io site only, a GoatCounter script counts page visits (path, referrer, screen size, no cookies); it does not read the bills, but like any script on the page it could, which is one more reason to prefer an address of its own. Local runs load no outside script. Event titles in the calendar file include amounts, so do not import that file into a shared calendar.
 
 ## Rules worth knowing
 

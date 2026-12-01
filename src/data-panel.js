@@ -239,7 +239,10 @@ export function mountDataPanel({ doc, state, today, commit, makeId, getLastBacku
   });
 
   byId('csv-import').addEventListener('click', () => byId('csv-file').click());
-  byId('empty-import').addEventListener('click', () => byId('csv-file').click());
+  byId('empty-import').addEventListener('click', () => {
+    byId('csv-title').closest('section').scrollIntoView({ block: 'center' });
+    byId('csv-import').focus({ preventScroll: true });
+  });
   byId('csv-file').addEventListener('change', async (event) => {
     const text = await readChosenFile(event.target, 'csv');
     if (text !== null) offerCsv(text);

@@ -15,6 +15,7 @@ const bill = (overrides = {}) => ({
 });
 
 const HEADER = 'Name,Amount,How often,Next due,Monthly share';
+const TEMPLATE_HEADER = 'Name,Amount,How often,Next due';
 const importOne = (row) => importCsv(`${HEADER}\r\n${row}\r\n`);
 
 describe('CSV export', () => {
@@ -76,9 +77,9 @@ describe('CSV export', () => {
     assert.ok(toCsv([bill({ name: 'A=B+C-D@E' })], TODAY).includes('\r\nA=B+C-D@E,'));
   });
 
-  it('V6 the template has the headers and two example rows that import without problems', () => {
+  it('V6 the template has only the four columns people fill in, and two example rows that import without problems', () => {
     const lines = csvTemplate().replace(/^﻿/, '').trimEnd().split('\r\n');
-    assert.equal(lines[0], HEADER);
+    assert.equal(lines[0], TEMPLATE_HEADER);
     assert.equal(lines.length, 3);
     const imported = importCsv(csvTemplate());
     assert.equal(imported.rows.length, 2);

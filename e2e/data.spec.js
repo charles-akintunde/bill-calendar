@@ -11,6 +11,7 @@ import {
 } from './helpers.js';
 
 const HEADER = 'Name,Amount,How often,Next due,Monthly share';
+const TEMPLATE_HEADER = 'Name,Amount,How often,Next due';
 const readStored = (page) => page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
 const storedBills = async (page) => JSON.parse(await readStored(page)).bills;
 const billRows = (page) => page.getByTestId('bills-list').locator('li');
@@ -204,12 +205,12 @@ test.describe('spreadsheet', () => {
     ]);
   });
 
-  test('V6 Download CSV template gives the headers and two example rows', async ({ page }) => {
+  test('V6 Download CSV template gives only the four columns people fill in, and two example rows', async ({ page }) => {
     await openApp(page);
     const file = await downloadFrom(page, page.getByRole('button', { name: 'Download CSV template' }));
     expect(file.name).toBe('bill-calendar-template.csv');
     const lines = file.text.replace(/^﻿/, '').trimEnd().split('\r\n');
-    expect(lines[0]).toBe(HEADER);
+    expect(lines[0]).toBe(TEMPLATE_HEADER);
     expect(lines).toHaveLength(3);
   });
 
@@ -532,7 +533,7 @@ test.describe('final round', () => {
     await expect(problem).toHaveAttribute('role', 'alert');
     await expect(problem).toContainText('Nothing was changed.');
     await expect(page.locator('.data-message:not([hidden])')).toHaveCount(1);
-    const buttons = await page.getByRole('button', { name: 'Download CSV template' }).boundingBox();
+    const buttons = await page.getByRole('button', { name: 'Import CSV' }).boundingBox();
     const box = await problem.boundingBox();
     expect(box.y - (buttons.y + buttons.height)).toBeLessThan(40);
   });
@@ -552,14 +553,21 @@ test.describe('final round', () => {
     await expect(message(page)).not.toContainText(/saved/i);
   });
 
-  test('U2 the empty state has an Import from a spreadsheet button that opens the CSV file chooser', async ({ page }) => {
+  test('U2 Import from a spreadsheet takes you to the spreadsheet section, where the needed columns, the import button and any error are all in view', async ({ page }) => {
     await openApp(page);
-    const [chooser] = await Promise.all([
-      page.waitForEvent('filechooser'),
-      page.locator('#empty-state').getByRole('button', { name: 'Import from a spreadsheet' }).click(),
-    ]);
-    await chooser.setFiles({ name: 'sam.csv', mimeType: 'text/csv', buffer: Buffer.from(sam) });
-    await expect(page.getByRole('heading', { name: 'Import from CSV' })).toBeVisible();
+    const chooserOpened = page.waitForEvent('filechooser');
+    await page.locator('#empty-state').getByRole('button', { name: 'Import from a spreadsheet' }).click();
+
+    await expect(page.getByText('Download the template.')).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Download CSV template' })).toBeInViewport();
+    await expect(page.getByRole('button', { name: 'Import CSV' })).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const chooser = await chooserOpened;
+    await chooser.setFiles({ name: 'bank.csv', mimeType: 'text/csv', buffer: Buffer.from('Date,Description,Debit\n2026-11-03,HYDRO ONE,120.00\n') });
+    const error = page.locator('#csv-message');
+    await expect(error).toBeInViewport();
+    await expect(error).toContainText('The first line needs a column for: Amount, How often');
   });
 
   test('D1 there is no restore the copy button, even after unreadable data was replaced by a save', async ({ page }) => {
