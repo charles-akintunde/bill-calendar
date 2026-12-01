@@ -1,0 +1,17 @@
+{
+  "name": "bill-calendar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small, private bill calendar that runs entirely in your browser.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test \"tests/**/*.test.js\"",
+    "test:tz": "node scripts/test-timezones.mjs",
+    "e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "rrule": "^2.8.1"
+  }
+}

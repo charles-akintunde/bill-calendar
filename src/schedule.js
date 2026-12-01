@@ -1,0 +1,213 @@
+export const WINDOW_DAYS = 30;
+export const RANGE_OPTIONS = [30, 60, 90];
+
+export const CADENCES = {
+  weekly: { label: 'Weekly', stepDays: 7, perYear: 52, formula: 'x 52 / 12' },
+  biweekly: { label: 'Every 2 weeks', stepDays: 14, perYear: 26, formula: 'x 26 / 12' },
+  monthly: { label: 'Monthly', stepMonths: 1, perYear: 12, formula: '' },
+  every2months: { label: 'Every 2 months', stepMonths: 2, perYear: 6, formula: '/ 2' },
+  quarterly: { label: 'Quarterly', stepMonths: 3, perYear: 4, formula: '/ 3' },
+  every6months: { label: 'Every 6 months', stepMonths: 6, perYear: 2, formula: '/ 6' },
+  yearly: { label: 'Yearly', stepMonths: 12, perYear: 1, formula: '/ 12' },
+};
+
+export function isNonMonthly(bill) {
+  return (CADENCES[bill.cadence].stepMonths ?? 0) > 1;
+}
+
+const MS_PER_DAY = 86_400_000;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseDate(iso) {
+  const match = typeof iso === 'string' ? DATE_PATTERN.exec(iso) : null;
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  const real =
+    check.getUTCFullYear() === year && check.getUTCMonth() === month - 1 && check.getUTCDate() === day;
+  return real ? { year, month, day } : null;
+}
+
+export function isValidDate(iso) {
+  const parts = parseDate(iso);
+  return parts !== null && parts.year >= MIN_YEAR && parts.year <= MAX_YEAR;
+}
+
+function dayNumber(iso) {
+  const { year, month, day } = parseDate(iso);
+  return Date.UTC(year, month - 1, day) / MS_PER_DAY;
+}
+
+function fromDayNumber(days) {
+  return new Date(days * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+export function toUtcDate(iso) {
+  return new Date(dayNumber(iso) * MS_PER_DAY);
+}
+
+export function addDays(iso, days) {
+  return fromDayNumber(dayNumber(iso) + days);
+}
+
+export function daysBetween(fromIso, toIso) {
+  return dayNumber(toIso) - dayNumber(fromIso);
+}
+
+function pad(value, width) {
+  return String(value).padStart(width, '0');
+}
+
+function addMonths(anchorIso, months) {
+  const { year, month, day } = parseDate(anchorIso);
+  const total = year * 12 + (month - 1) + months;
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = total % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return `${pad(targetYear, 4)}-${pad(targetMonth + 1, 2)}-${pad(Math.min(day, lastDay), 2)}`;
+}
+
+function dateAt(bill, index) {
+  const cadence = CADENCES[bill.cadence];
+  return cadence.stepDays
+    ? addDays(bill.nextDue, index * cadence.stepDays)
+    : addMonths(bill.nextDue, index * cadence.stepMonths);
+}
+
+function firstIndexOnOrAfter(bill, fromIso) {
+  if (bill.nextDue >= fromIso) return 0;
+  const cadence = CADENCES[bill.cadence];
+  let index;
+  if (cadence.stepDays) {
+    index = Math.floor(daysBetween(bill.nextDue, fromIso) / cadence.stepDays);
+  } else {
+    const anchor = parseDate(bill.nextDue);
+    const from = parseDate(fromIso);
+    const months = (from.year - anchor.year) * 12 + (from.month - anchor.month);
+    index = Math.max(0, Math.floor(months / cadence.stepMonths) - 1);
+  }
+  while (dateAt(bill, index) < fromIso) index += 1;
+  return index;
+}
+
+export function occurrences(bill, fromIso, toIso) {
+  const dates = [];
+  for (let index = firstIndexOnOrAfter(bill, fromIso); ; index += 1) {
+    const date = dateAt(bill, index);
+    if (date > toIso) return dates;
+    dates.push(date);
+  }
+}
+
+export function nextDue(bill, todayIso) {
+  return dateAt(bill, firstIndexOnOrAfter(bill, todayIso));
+}
+
+export function monthlyEquivalent(bill) {
+  const perYear = CADENCES[bill.cadence].perYear;
+  return Math.floor((2 * bill.amountCents * perYear + 12) / 24);
+}
+
+export function compareByDateThenName(a, b) {
+  if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+  const byName = a.bill.name.localeCompare(b.bill.name, 'en', { sensitivity: 'base' });
+  if (byName !== 0) return byName;
+  return a.bill.id < b.bill.id ? -1 : a.bill.id > b.bill.id ? 1 : 0;
+}
+
+export function windowEnd(todayIso, windowDays = WINDOW_DAYS) {
+  return addDays(todayIso, windowDays - 1);
+}
+
+export function summarize(bills, todayIso, windowDays = WINDOW_DAYS) {
+  const end = windowEnd(todayIso, windowDays);
+  const upcoming = bills
+    .flatMap((bill) => occurrences(bill, todayIso, end).map((date) => ({ bill, date })))
+    .sort(compareByDateThenName);
+
+  const nextEach = bills.map((bill) => ({ bill, date: nextDue(bill, todayIso) })).sort(compareByDateThenName);
+  const next = nextEach.length
+    ? {
+        date: nextEach[0].date,
+        bills: nextEach.filter((entry) => entry.date === nextEach[0].date).map((entry) => entry.bill),
+      }
+    : null;
+
+  return {
+    next,
+    upcoming,
+    windowEnd: end,
+    totalDueCents: upcoming.reduce((sum, entry) => sum + entry.bill.amountCents, 0),
+    setAsideCents: bills.reduce((sum, bill) => sum + monthlyEquivalent(bill), 0),
+  };
+}
+
+export function monthKeyOf(iso) {
+  return iso.slice(0, 7);
+}
+
+export function addMonthsToKey(monthKey, months) {
+  return addMonths(`${monthKey}-01`, months).slice(0, 7);
+}
+
+export function monthsBetween(fromKey, toKey) {
+  const from = parseDate(`${fromKey}-01`);
+  const to = parseDate(`${toKey}-01`);
+  return (to.year - from.year) * 12 + (to.month - from.month);
+}
+
+export function monthBounds(monthKey) {
+  const first = `${monthKey}-01`;
+  return { first, last: addDays(addMonths(first, 1), -1) };
+}
+
+export function weekdayOf(iso) {
+  return toUtcDate(iso).getUTCDay();
+}
+
+export function monthOccurrences(bills, monthKey) {
+  const { first, last } = monthBounds(monthKey);
+  return bills
+    .flatMap((bill) => occurrences(bill, first, last).map((date) => ({ bill, date })))
+    .sort(compareByDateThenName);
+}
+
+export function monthTotals(bills, startKey, count = 12) {
+  return Array.from({ length: count }, (_, index) => {
+    const month = addMonthsToKey(startKey, index);
+    const entries = monthOccurrences(bills, month);
+    return {
+      month,
+      payments: entries.length,
+      totalCents: entries.reduce((sum, entry) => sum + entry.bill.amountCents, 0),
+      largeBills: entries
+        .filter((entry) => isNonMonthly(entry.bill))
+        .map((entry) => ({ name: entry.bill.name, amountCents: entry.bill.amountCents })),
+    };
+  });
+}
+
+export function peakMonths(totals) {
+  const amounts = totals.map((entry) => entry.totalCents);
+  const max = Math.max(...amounts);
+  if (max === Math.min(...amounts)) return [];
+  return totals.filter((entry) => entry.totalCents === max).map((entry) => entry.month);
+}
+
+export function editableDueDate(bill, todayIso) {
+  const index = firstIndexOnOrAfter(bill, todayIso);
+  const next = dateAt(bill, index);
+  const anchorDay = parseDate(bill.nextDue).day;
+  if (CADENCES[bill.cadence].stepDays || parseDate(next).day === anchorDay) return { value: next, hint: null };
+  let previous = index - 1;
+  while (previous > 0 && parseDate(dateAt(bill, previous)).day !== anchorDay) previous -= 1;
+  return { value: dateAt(bill, previous), hint: next };
+}
+
+export function lastDueOnOrBefore(bill, todayIso) {
+  if (bill.nextDue > todayIso) return bill.nextDue;
+  const index = firstIndexOnOrAfter(bill, todayIso);
+  return dateAt(bill, dateAt(bill, index) === todayIso ? index : index - 1);
+}

@@ -1,0 +1,246 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addDays,
+  isValidDate,
+  monthlyEquivalent,
+  nextDue,
+  occurrences,
+  summarize,
+  windowEnd,
+} from '../src/schedule.js';
+
+const bill = (overrides) => ({ id: 'b1', name: 'Bill', amountCents: 1000, cadence: 'monthly', nextDue: '2026-01-31', ...overrides });
+
+describe('occurrences', () => {
+  it('S4 monthly bill on the 31st clamps to month end and returns to the 31st', () => {
+    const dates = occurrences(bill({ nextDue: '2027-01-31' }), '2027-01-01', '2027-04-30');
+    assert.deepEqual(dates, ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  it('S4 monthly bill on the 31st lands on 29 February in a leap year', () => {
+    const dates = occurrences(bill({ nextDue: '2028-01-31' }), '2028-01-01', '2028-04-30');
+    assert.deepEqual(dates, ['2028-01-31', '2028-02-29', '2028-03-31', '2028-04-30']);
+  });
+
+  it('S5 yearly bill on 29 February falls on 28 February until the next leap year', () => {
+    const dates = occurrences(bill({ cadence: 'yearly', nextDue: '2028-02-29' }), '2028-01-01', '2032-12-31');
+    assert.deepEqual(dates, ['2028-02-29', '2029-02-28', '2030-02-28', '2031-02-28', '2032-02-29']);
+  });
+
+  it('S6 every 2 weeks steps exactly 14 days across the year end', () => {
+    const dates = occurrences(bill({ cadence: 'biweekly', nextDue: '2026-12-05' }), '2026-12-01', '2027-01-05');
+    assert.deepEqual(dates, ['2026-12-05', '2026-12-19', '2027-01-02']);
+  });
+
+  it('weekly steps exactly 7 days', () => {
+    const dates = occurrences(bill({ cadence: 'weekly', nextDue: '2026-12-03' }), '2026-12-01', '2026-12-30');
+    assert.deepEqual(dates, ['2026-12-03', '2026-12-10', '2026-12-17', '2026-12-24']);
+  });
+
+  it('S7 quarterly bill on 30 November clamps in February and returns to the 30th', () => {
+    const dates = occurrences(bill({ cadence: 'quarterly', nextDue: '2026-11-30' }), '2026-11-01', '2027-11-30');
+    assert.deepEqual(dates, ['2026-11-30', '2027-02-28', '2027-05-30', '2027-08-30', '2027-11-30']);
+  });
+
+  it('S7 quarterly bill lands on 29 February in a leap year', () => {
+    const dates = occurrences(bill({ cadence: 'quarterly', nextDue: '2027-11-30' }), '2027-11-01', '2028-03-01');
+    assert.deepEqual(dates, ['2027-11-30', '2028-02-29']);
+  });
+
+  it('returns nothing when no occurrence falls in the window', () => {
+    const dates = occurrences(bill({ cadence: 'yearly', nextDue: '2027-03-15' }), '2026-12-01', '2026-12-30');
+    assert.deepEqual(dates, []);
+  });
+
+  it('does not step back to the clamped day after rolling past a short month', () => {
+    const dates = occurrences(bill({ nextDue: '2025-01-31' }), '2027-02-01', '2027-04-30');
+    assert.deepEqual(dates, ['2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+});
+
+describe('rolling a past due date forward', () => {
+  const today = '2026-12-01';
+  const cases = [
+    ['weekly', '2026-10-05', '2026-12-07'],
+    ['biweekly', '2026-10-05', '2026-12-14'],
+    ['monthly', '2026-08-31', '2026-12-31'],
+    ['quarterly', '2025-11-30', '2027-02-28'],
+    ['yearly', '2023-03-15', '2027-03-15'],
+  ];
+  for (const [cadence, due, expected] of cases) {
+    it(`S8 ${cadence} bill due ${due} next falls on ${expected}`, () => {
+      assert.equal(nextDue(bill({ cadence, nextDue: due }), today), expected);
+    });
+  }
+
+  it('S8 keeps a due date that is today', () => {
+    assert.equal(nextDue(bill({ cadence: 'weekly', nextDue: today }), today), today);
+  });
+
+  it('S8 keeps a due date in the future', () => {
+    assert.equal(nextDue(bill({ cadence: 'monthly', nextDue: '2027-05-09' }), today), '2027-05-09');
+  });
+
+  it('S8 a weekly bill from years ago still lists every occurrence in the window', () => {
+    const dates = occurrences(bill({ cadence: 'weekly', nextDue: '2019-03-06' }), today, windowEnd(today));
+    assert.deepEqual(dates, ['2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30']);
+  });
+});
+
+describe('calendar dates and daylight saving', () => {
+  it('S9 adding a day across the spring change does not skip or repeat a date', () => {
+    assert.equal(addDays('2026-03-07', 1), '2026-03-08');
+    assert.equal(addDays('2026-03-08', 1), '2026-03-09');
+  });
+
+  it('S9 adding a day across the autumn change does not skip or repeat a date', () => {
+    assert.equal(addDays('2026-10-31', 1), '2026-11-01');
+    assert.equal(addDays('2026-11-01', 1), '2026-11-02');
+  });
+
+  it('S9 a weekly bill crossing the March change keeps exact 7 day steps', () => {
+    const dates = occurrences(bill({ cadence: 'weekly', nextDue: '2026-03-01' }), '2026-03-01', '2026-03-29');
+    assert.deepEqual(dates, ['2026-03-01', '2026-03-08', '2026-03-15', '2026-03-22', '2026-03-29']);
+  });
+
+  it('S9 a weekly bill crossing the November change keeps exact 7 day steps', () => {
+    const dates = occurrences(bill({ cadence: 'weekly', nextDue: '2026-10-25' }), '2026-10-25', '2026-11-22');
+    assert.deepEqual(dates, ['2026-10-25', '2026-11-01', '2026-11-08', '2026-11-15', '2026-11-22']);
+  });
+
+  it('S9 a monthly bill due on the change days keeps its day of the month', () => {
+    const dates = occurrences(bill({ nextDue: '2026-03-08' }), '2026-03-01', '2026-12-31');
+    assert.equal(dates.length, 10);
+    assert.ok(dates.every((date) => date.endsWith('-08')));
+  });
+
+  it('S9 a 30 day window that spans a daylight saving change still holds 30 distinct dates', () => {
+    const daily = [];
+    for (let i = 0; i < 30; i += 1) daily.push(addDays('2026-10-20', i));
+    assert.equal(new Set(daily).size, 30);
+    assert.equal(daily.at(-1), windowEnd('2026-10-20'));
+    assert.ok(daily.includes('2026-11-01'));
+  });
+
+  it('rejects dates that do not exist or are out of range', () => {
+    for (const text of ['2026-02-30', '2026-13-01', '2026-1-01', '', 'tomorrow', '1800-01-01', '2300-01-01']) {
+      assert.equal(isValidDate(text), false, text);
+    }
+    assert.equal(isValidDate('2028-02-29'), true);
+  });
+});
+
+describe('the 30 day window', () => {
+  const today = '2026-12-01';
+
+  it('S10 includes today and today plus 29 and excludes today plus 30', () => {
+    assert.equal(windowEnd(today), '2026-12-30');
+    const bills = [
+      bill({ id: 'a', name: 'Today', cadence: 'yearly', nextDue: '2026-12-01' }),
+      bill({ id: 'b', name: 'Last day', cadence: 'yearly', nextDue: '2026-12-30' }),
+      bill({ id: 'c', name: 'Too late', cadence: 'yearly', nextDue: '2026-12-31' }),
+    ];
+    const names = summarize(bills, today).upcoming.map((entry) => entry.bill.name);
+    assert.deepEqual(names, ['Today', 'Last day']);
+  });
+
+  it('S10 does not include yesterday', () => {
+    const yesterdayBill = bill({ cadence: 'yearly', nextDue: '2026-11-30' });
+    assert.deepEqual(occurrences(yesterdayBill, today, windowEnd(today)), []);
+  });
+});
+
+describe('monthlyEquivalent', () => {
+  const cases = [
+    ['weekly', 1000, 4333],
+    ['biweekly', 10000, 21667],
+    ['monthly', 1649, 1649],
+    ['quarterly', 9000, 3000],
+    ['yearly', 120000, 10000],
+    ['yearly', 10000, 833],
+  ];
+  for (const [cadence, amountCents, expected] of cases) {
+    it(`S11 ${cadence} bill of ${amountCents} cents sets aside ${expected} cents a month`, () => {
+      assert.equal(monthlyEquivalent(bill({ cadence, amountCents })), expected);
+    });
+  }
+
+  it('rounds a half cent up', () => {
+    assert.equal(monthlyEquivalent(bill({ cadence: 'biweekly', amountCents: 3 })), 7);
+  });
+});
+
+describe('summarize', () => {
+  const today = '2026-12-01';
+
+  it('S12 set aside total is the sum of the per bill rounded figures', () => {
+    const bills = [
+      bill({ id: '1', cadence: 'weekly', amountCents: 1000 }),
+      bill({ id: '2', cadence: 'biweekly', amountCents: 10000 }),
+      bill({ id: '3', cadence: 'yearly', amountCents: 10000 }),
+      bill({ id: '4', cadence: 'quarterly', amountCents: 1000 }),
+    ];
+    const perBill = bills.map(monthlyEquivalent);
+    assert.deepEqual(perBill, [4333, 21667, 833, 333]);
+    assert.equal(summarize(bills, today).setAsideCents, 4333 + 21667 + 833 + 333);
+  });
+
+  it('S14 rent, Netflix and yearly car insurance give the expected answers', () => {
+    const bills = [
+      bill({ id: '1', name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' }),
+      bill({ id: '2', name: 'Netflix', amountCents: 1649, nextDue: '2026-12-10' }),
+      bill({ id: '3', name: 'Car insurance', amountCents: 144000, cadence: 'yearly', nextDue: '2027-03-15' }),
+    ];
+    const summary = summarize(bills, today);
+    assert.equal(summary.next.date, '2026-12-03');
+    assert.deepEqual(summary.next.bills.map((b) => b.name), ['Rent']);
+    assert.equal(summary.totalDueCents, 181649);
+    assert.equal(summary.setAsideCents, 193649);
+  });
+
+  it('S15 a weekly bill is counted and listed at every occurrence', () => {
+    const summary = summarize([bill({ cadence: 'weekly', amountCents: 2500, nextDue: '2026-12-03' })], today);
+    assert.equal(summary.upcoming.length, 4);
+    assert.equal(summary.totalDueCents, 10000);
+  });
+
+  it('S16 sorts by date, then by name ignoring case', () => {
+    const bills = [
+      bill({ id: '1', name: 'zeta', nextDue: '2026-12-05' }),
+      bill({ id: '2', name: 'Beta', nextDue: '2026-12-05' }),
+      bill({ id: '3', name: 'alpha', nextDue: '2026-12-05' }),
+      bill({ id: '4', name: 'Omega', nextDue: '2026-12-02' }),
+    ];
+    const names = summarize(bills, today).upcoming.map((entry) => entry.bill.name);
+    assert.deepEqual(names, ['Omega', 'alpha', 'Beta', 'zeta']);
+  });
+
+  it('S13 with no bills there is no next bill and every total is zero', () => {
+    assert.deepEqual(summarize([], today), {
+      next: null,
+      upcoming: [],
+      windowEnd: '2026-12-30',
+      totalDueCents: 0,
+      setAsideCents: 0,
+    });
+  });
+
+  it('reports every bill due on the earliest date as the next due', () => {
+    const bills = [
+      bill({ id: '1', name: 'Phone', nextDue: '2026-12-04' }),
+      bill({ id: '2', name: 'Hydro', nextDue: '2026-12-04' }),
+      bill({ id: '3', name: 'Gym', nextDue: '2026-12-20' }),
+    ];
+    const { next } = summarize(bills, today);
+    assert.equal(next.date, '2026-12-04');
+    assert.deepEqual(next.bills.map((b) => b.name), ['Hydro', 'Phone']);
+  });
+
+  it('finds a next due date beyond the 30 day window', () => {
+    const yearly = bill({ cadence: 'yearly', nextDue: '2027-03-15' });
+    const summary = summarize([yearly], today);
+    assert.equal(summary.next.date, '2027-03-15');
+    assert.equal(summary.totalDueCents, 0);
+  });
+});

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Bill Calendar</title>
+  <meta property="og:title" content="Bill Calendar">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="See what bill is due next, what leaves your account in the next 30 days, and how much to set aside each month.">
+  <meta name="description" content="See what bill is due next, what leaves your account in the next 30 days, and how much to set aside each month.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='5' fill='%230a6b6b'/%3E%3Crect x='3' y='5' width='26' height='8' rx='4' fill='%23085757'/%3E%3Crect x='9' y='17' width='5' height='5' rx='1' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <h1>Bill Calendar</h1>
+      <p class="tagline">Free. No sign-up. Your bills stay in this browser.</p>
+    </header>
+
+    <noscript><p class="notice">Bill Calendar needs JavaScript to run. Turn it on for this page to add and see your bills.</p></noscript>
+
+    <div id="notice" class="notice" role="status" hidden></div>
+    <div id="flash" class="notice notice-info" role="status" hidden></div>
+
+    <main>
+      <section class="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title" class="visually-hidden">Summary</h2>
+
+        <article class="card" data-testid="card-next">
+          <h3 class="card-label">Next due</h3>
+          <p class="card-value" data-testid="next-due-date"></p>
+          <p class="card-detail" data-testid="next-due-detail"></p>
+        </article>
+
+        <article class="card" data-testid="card-total">
+          <h3 class="card-label" data-testid="total-due-label">Due in the next 30 days</h3>
+          <p class="card-value" data-testid="total-due"></p>
+          <p class="card-detail" data-testid="total-due-detail"></p>
+        </article>
+
+        <article class="card" data-testid="card-set-aside">
+          <h3 class="card-label">Set aside each month</h3>
+          <p class="card-value" data-testid="set-aside"></p>
+          <p class="card-detail" data-testid="set-aside-detail"></p>
+          <p class="card-subline" data-testid="set-aside-large" hidden></p>
+        </article>
+      </section>
+
+      <section class="panel add-panel" id="add-panel" aria-labelledby="form-title">
+        <button type="button" class="btn btn-primary add-toggle" id="add-toggle" aria-expanded="false" aria-controls="add-body" hidden>Add a bill</button>
+        <div id="add-body">
+        <h2 id="form-title" data-testid="form-title">Add a bill</h2>
+        <form id="bill-form" method="post" novalidate autocomplete="off">
+          <fieldset id="bill-fieldset" class="bill-fieldset" disabled>
+          <div class="form-row">
+            <div class="field field-name">
+              <label for="name">Name</label>
+              <input id="name" name="name" type="text" maxlength="60" placeholder="Rent, Netflix, car insurance" aria-describedby="name-error">
+              <p class="field-error" id="name-error" hidden></p>
+            </div>
+            <div class="field field-amount">
+              <label for="amount">Amount</label>
+              <input id="amount" name="amount" type="text" inputmode="decimal" placeholder="$0.00" aria-describedby="amount-error">
+              <p class="field-error" id="amount-error" hidden></p>
+            </div>
+            <div class="field field-cadence">
+              <label for="cadence">How often</label>
+              <select id="cadence" name="cadence"></select>
+            </div>
+            <div class="field field-due">
+              <label for="nextDue">Next due</label>
+              <input id="nextDue" name="nextDue" type="date" aria-describedby="nextDue-hint nextDue-error">
+              <p class="field-hint" id="nextDue-hint" data-testid="next-due-hint" hidden></p>
+              <p class="field-error" id="nextDue-error" hidden></p>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="submit-button">Add bill</button>
+              <button type="button" class="btn btn-quiet" id="cancel-edit" hidden>Cancel</button>
+            </div>
+          </div>
+          <p class="form-note">A date in the past is fine. It moves forward to the next one on its own.</p>
+          </fieldset>
+        </form>
+        </div>
+      </section>
+
+      <section class="panel empty" id="empty-state" aria-labelledby="empty-title" hidden>
+        <h2 id="empty-title">No bills yet</h2>
+        <p>Add your first bill above, with its name, amount, how often it repeats and when it is next due, and your answers appear at the top. Already have a backup or a spreadsheet? Use Your data below.</p>
+        <button type="button" class="btn btn-quiet" id="empty-import">Import from a spreadsheet</button>
+      </section>
+
+      <div id="views">
+        <div class="tabs" role="tablist" aria-label="Views">
+          <button type="button" class="tab" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="true">List</button>
+          <button type="button" class="tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">Calendar</button>
+          <button type="button" class="tab" role="tab" id="tab-year" aria-controls="panel-year" aria-selected="false" tabindex="-1">Next 12 months</button>
+        </div>
+
+        <div id="panel-list" role="tabpanel" aria-labelledby="tab-list">
+          <div class="lists">
+            <section class="panel" aria-labelledby="upcoming-title">
+              <div class="panel-head">
+                <h2 id="upcoming-title">Coming up <span class="heading-note" id="upcoming-note">next 30 days</span></h2>
+                <fieldset class="segmented" data-testid="range-choice">
+                  <legend class="visually-hidden">How far ahead to look</legend>
+                  <label><input type="radio" name="range" value="30"><span>30 days</span></label>
+                  <label><input type="radio" name="range" value="60"><span>60 days</span></label>
+                  <label><input type="radio" name="range" value="90"><span>90 days</span></label>
+                </fieldset>
+              </div>
+              <p class="list-empty" id="upcoming-empty" hidden></p>
+              <ol class="upcoming-list" id="upcoming-list" data-testid="upcoming-list"></ol>
+            </section>
+
+            <section class="panel" aria-labelledby="bills-title">
+              <h2 id="bills-title" tabindex="-1">Your bills</h2>
+              <ul class="bills-list" id="bills-list" data-testid="bills-list"></ul>
+            </section>
+          </div>
+        </div>
+
+        <div id="panel-calendar" role="tabpanel" aria-labelledby="tab-calendar" hidden>
+          <section class="panel" aria-label="Month calendar">
+            <div class="cal-nav">
+              <button type="button" class="btn btn-quiet btn-icon" id="cal-prev" aria-label="Previous month">&lsaquo;</button>
+              <span class="visually-hidden" id="cal-prev-note">Past months aren't shown</span>
+              <h2 class="cal-title" id="cal-title" data-testid="cal-title" tabindex="-1" aria-live="polite"></h2>
+              <button type="button" class="btn btn-quiet btn-icon" id="cal-next" aria-label="Next month">&rsaquo;</button>
+            </div>
+            <table class="cal" data-testid="cal-grid">
+              <caption class="visually-hidden">Bills by day. Days with bills are buttons.</caption>
+              <thead>
+                <tr>
+                  <th scope="col" abbr="Sunday">Sun</th>
+                  <th scope="col" abbr="Monday">Mon</th>
+                  <th scope="col" abbr="Tuesday">Tue</th>
+                  <th scope="col" abbr="Wednesday">Wed</th>
+                  <th scope="col" abbr="Thursday">Thu</th>
+                  <th scope="col" abbr="Friday">Fri</th>
+                  <th scope="col" abbr="Saturday">Sat</th>
+                </tr>
+              </thead>
+              <tbody id="cal-body"></tbody>
+            </table>
+            <p class="month-total">
+              <span class="month-total-label" id="month-total-label">Total for the month</span>
+              <span class="month-total-figure"><strong class="money" data-testid="month-total"></strong> <span class="month-total-count" data-testid="month-count"></span></span>
+            </p>
+            <div class="day-detail" id="day-detail" data-testid="day-detail" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <div id="panel-year" role="tabpanel" aria-labelledby="tab-year" hidden>
+          <section class="panel" aria-labelledby="year-title">
+            <h2 id="year-title">Next 12 months</h2>
+            <p class="year-summary" id="year-summary" data-testid="year-summary"></p>
+            <p class="year-note">Each month is a full calendar month, starting with this one. Select a month to see it in the calendar.</p>
+            <ol class="year-list" id="year-list" data-testid="year-list"></ol>
+          </section>
+        </div>
+      </div>
+      <section class="panel data-panel" id="data-panel" aria-labelledby="data-title">
+        <h2 id="data-title">Your data</h2>
+        <p class="data-intro">Bills are saved only in this browser. Clearing your browser data will delete them.</p>
+        <p class="data-note" id="export-note" hidden>Add a bill first, so there is something to export.</p>
+        <div class="backup-status" id="backup-status" data-testid="backup-status">
+          <p class="backup-date" id="backup-date" data-testid="backup-date"></p>
+          <p class="backup-nudge" id="backup-nudge" data-testid="backup-nudge" hidden></p>
+        </div>
+
+        <div class="data-groups">
+          <section class="data-group" aria-labelledby="backup-title">
+            <h3 id="backup-title">Backup</h3>
+            <p class="data-hint">One file with all your bills. Keep it somewhere outside this browser.</p>
+            <div class="data-actions">
+              <button type="button" class="btn btn-primary" id="backup-download">Download backup</button>
+              <button type="button" class="btn btn-quiet" id="backup-restore">Restore from backup</button>
+            </div>
+            <p class="data-message" id="backup-message" hidden></p>
+          </section>
+
+          <section class="data-group" aria-labelledby="csv-title">
+            <h3 id="csv-title">Spreadsheet</h3>
+            <p class="data-hint">Export to a CSV file, or fill in the template and import it.</p>
+            <div class="data-actions">
+              <button type="button" class="btn btn-quiet" id="csv-export">Export CSV</button>
+              <button type="button" class="btn btn-quiet" id="csv-import">Import CSV</button>
+              <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
+            </div>
+            <p class="data-message" id="csv-message" hidden></p>
+          </section>
+
+          <section class="data-group" aria-labelledby="calendar-title">
+            <h3 id="calendar-title">Calendar app</h3>
+            <p class="data-hint">Import it into a separate calendar. To update later, delete that calendar and import again. Event titles include amounts, so avoid shared calendars. Some calendar apps ignore reminders in imported files.</p>
+            <div class="data-actions">
+              <div class="field field-reminder">
+                <label for="reminder-days">Reminder</label>
+                <select id="reminder-days"></select>
+              </div>
+              <button type="button" class="btn btn-quiet" id="ics-export">Add to my calendar</button>
+            </div>
+            <p class="data-message" id="calendar-message" hidden></p>
+          </section>
+        </div>
+
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        <input type="file" id="csv-file" accept=".csv,text/csv,text/plain" hidden>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>Free and private. Nothing leaves this browser.</p>
+    </footer>
+  </div>
+
+  <p id="announcer" class="visually-hidden" aria-live="polite"></p>
+
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <form method="dialog">
+      <h2 id="confirm-title">Delete this bill?</h2>
+      <p id="confirm-text"></p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" id="confirm-cancel" class="btn btn-quiet">Cancel</button>
+        <button type="submit" value="delete" id="confirm-delete" class="btn btn-danger">Delete</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="import-dialog" class="import-dialog" aria-labelledby="import-title">
+    <form method="dialog">
+      <h2 id="import-title"></h2>
+      <div class="import-summary" id="import-summary" data-testid="import-summary"></div>
+      <fieldset class="import-mode" id="import-mode" hidden>
+        <legend>You already have bills in this browser.</legend>
+        <label><input type="radio" name="import-mode" value="add" checked><span>Keep them and add only bills I do not have yet</span></label>
+        <label><input type="radio" name="import-mode" value="replace"><span>Replace all my bills with the ones in this file</span></label>
+      </fieldset>
+      <div class="import-scroll">
+      <section class="import-section" id="import-add-section">
+        <h3>To add</h3>
+        <ul class="import-list" id="import-add" data-testid="import-add"></ul>
+      </section>
+      <section class="import-section" id="import-rejected-section" hidden>
+        <h3>Not imported</h3>
+        <ul class="import-list" id="import-rejected" data-testid="import-rejected"></ul>
+      </section>
+      </div>
+      <p class="import-note">Nothing is saved until you confirm.</p>
+      <div class="dialog-actions">
+        <button type="submit" value="cancel" id="import-cancel" class="btn btn-quiet">Cancel</button>
+        <button type="submit" value="confirm" id="import-confirm" class="btn btn-primary"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module">
+    import { startApp } from './src/app.js';
+    startApp();
+  </script>
+</body>
+</html>
