@@ -305,6 +305,9 @@ p {
 }
 
 .card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   line-height: 1.6;
 }
 
@@ -331,9 +334,10 @@ p {
 
 .info-button {
   position: relative;
-  display: inline-block;
-  vertical-align: middle;
-  margin-left: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   width: 1.5rem;
   height: 1.5rem;
   padding: 0;
@@ -1326,7 +1330,8 @@ dialog p {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "label value"
+      "label label"
+      "value value"
       "detail detail"
       "subline subline";
     align-items: baseline;
@@ -1341,18 +1346,7 @@ dialog p {
   }
 
   .card-head {
-    display: flex;
     grid-area: label;
-    align-items: center;
-    gap: 0.5rem;
-  }
-
-  .card-label {
-    flex: 0 1 auto;
-  }
-
-  .info-button {
-    margin-left: 0;
   }
 
   .card-label {
@@ -1361,9 +1355,8 @@ dialog p {
 
   .card-value {
     grid-area: value;
-    margin: 0;
+    margin: 0.125rem 0 0;
     font-size: 1.625rem;
-    text-align: right;
   }
 
   .card-subline {
@@ -1812,6 +1805,22 @@ dialog p {
   margin-top: 0;
   font-size: 0.9375rem;
   cursor: pointer;
+}
+
+@media (min-width: 40.0625rem) and (max-width: 62rem) {
+  .card {
+    position: relative;
+  }
+
+  .card-head {
+    padding-right: 2rem;
+  }
+
+  .card-head .info-button {
+    position: absolute;
+    top: 1.25rem;
+    right: 1.125rem;
+  }
 }
 
 @media (max-width: 62rem) {
