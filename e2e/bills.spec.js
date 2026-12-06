@@ -133,7 +133,7 @@ test.describe('editing and deleting', () => {
     await expect(summary(page).setAsideAll).toHaveText('All bills: $1,900.50 a month');
     await expect(page.getByTestId('bill-amount')).toHaveText('$1,900.50');
     await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(1);
-    await expect(page.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeVisible();
   });
 
   test('S17 cancelling an edit leaves the bill unchanged and returns to adding', async ({ page }) => {
@@ -145,7 +145,7 @@ test.describe('editing and deleting', () => {
 
     await expect(page.getByTestId('bill-amount')).toHaveText('$1,800.00');
     await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('');
-    await expect(page.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeVisible();
   });
 
   test('S18 deleting asks for confirmation, then removes the bill from list and totals', async ({ page }) => {

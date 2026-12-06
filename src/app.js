@@ -25,7 +25,6 @@ const FIELDS = ['name', 'amount', 'nextDue'];
 const MONTHS_AHEAD = 12;
 const MIDNIGHT_CHECK_MS = 60_000;
 const TABS = ['list', 'calendar', 'year', 'pay'];
-const PHONE_QUERY = '(max-width: 40rem)';
 
 function noticeText({ kind, dropped }) {
   if (kind === 'partial') {
@@ -74,7 +73,6 @@ export function mountApp(doc, { store, today }) {
   const addToggle = byId('add-toggle');
   const dialog = byId('confirm-dialog');
   const dueHint = byId('nextDue-hint');
-  const phone = win.matchMedia(PHONE_QUERY);
 
   for (const [key, cadence] of Object.entries(CADENCES)) {
     const option = element('option', '', cadence.label);
@@ -133,7 +131,7 @@ export function mountApp(doc, { store, today }) {
   }
 
   function renderAddPanel() {
-    const collapsible = phone.matches && state.bills().length > 0;
+    const collapsible = state.bills().length > 0;
     const open = !collapsible || addOpen || editingId !== null;
     byId('add-body').hidden = !open;
     byId('add-panel').classList.toggle('is-collapsed', !open);
@@ -169,7 +167,7 @@ export function mountApp(doc, { store, today }) {
 
   function renderYearView(todayIso) {
     const totals = monthTotals(state.bills(), monthKeyOf(todayIso), MONTHS_AHEAD);
-    renderYear({ list: byId('year-list'), summary: byId('year-summary'), totals, peaks: peakMonths(totals) });
+    renderYear({ list: byId('year-list'), summary: byId('year-summary'), bills: state.bills(), totals, peaks: peakMonths(totals) });
   }
 
   function renderPayView(todayIso) {
@@ -429,13 +427,9 @@ export function mountApp(doc, { store, today }) {
       commit(addBill({ ...bill, id: createId() }));
       resetForm();
       announce(`Added ${bill.name}.`);
-      if (phone.matches) {
-        addOpen = false;
-        renderAddPanel();
-        addToggle.focus();
-      } else {
-        inputs.name.focus();
-      }
+      addOpen = false;
+      renderAddPanel();
+      addToggle.focus();
     }
   });
 
@@ -460,8 +454,6 @@ export function mountApp(doc, { store, today }) {
     if (editingId) cancelEdit();
     else if (!cancelButton.hidden) closeAddForm();
   });
-
-  phone.addEventListener('change', renderAddPanel);
 
   byId('bills-list').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');

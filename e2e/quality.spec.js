@@ -42,7 +42,6 @@ const PAGE_TEXT = [
   { selector: '.bill-cadence' },
   { selector: '.bill-amount' },
   { selector: '.bill-share' },
-  { selector: '.bill-formula' },
   { selector: '.bill-next' },
   { selector: '[data-action="edit"]' },
   { selector: '[data-action="delete"]' },
@@ -195,7 +194,7 @@ test.describe('safety', () => {
     const foreign = requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'));
     expect(foreign).toEqual([]);
     expect(requests.map((url) => new URL(url, origin).pathname).sort()).toEqual(
-      ['/', '/src/app.js', '/src/backup.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/pay-view.js', '/src/paydays.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
+      ['/', '/src/app.js', '/src/backup.js', '/src/bill-color.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/pay-view.js', '/src/paydays.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
     );
     expect(sockets).toEqual([]);
   });
@@ -224,7 +223,7 @@ test.describe('keyboard', () => {
 
     await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(1);
     await expect(summary(page).total).toHaveText('$1,800.00');
-    await expect(page.getByLabel('Name')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeFocused();
 
     for (let presses = 0; presses < 20; presses += 1) {
       if ((await page.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'Edit Rent') break;
@@ -235,7 +234,7 @@ test.describe('keyboard', () => {
     await expect(page.getByRole('heading', { name: 'Edit Rent' })).toBeVisible();
     await expect(page.getByLabel('Name')).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit Rent' })).toBeFocused();
 
     await page.keyboard.press('Tab');
@@ -349,6 +348,7 @@ for (const scheme of ['light', 'dark']) {
 
     test(`S26 text in ${scheme} mode has at least 4.5:1 contrast on the page, errors and the delete dialog`, async ({ page }) => {
       await openApp(page, { seed: SEVEN_BILLS });
+      await page.locator('#add-toggle').click();
       await page.getByRole('button', { name: 'Add bill' }).click();
       await expect(page.locator('#name-error')).toBeVisible();
       expectReadable(await contrastReport(page, PAGE_TEXT), `${scheme} page`);

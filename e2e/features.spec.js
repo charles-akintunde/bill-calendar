@@ -49,7 +49,7 @@ test.describe('mark as paid', () => {
     await expect(undo(page)).toBeFocused();
     await expect(summary(page).nextDate).toHaveText('Tue, Dec 15');
     await expect(summary(page).total).toHaveText('$112.45');
-    await expect(nextOf(page, 'Rent')).toHaveText('Next: Sun, Jan 3, 2027');
+    await expect(nextOf(page, 'Rent')).toHaveText('Next Sun, Jan 3, 2027');
     await expect(page.getByTestId('upcoming-list').locator('li')).toHaveCount(1);
 
     await undo(page).click();
@@ -81,10 +81,10 @@ test.describe('mark as paid', () => {
     await openApp(page, { now: JANUARY_20, seed: makeBills(storage) });
 
     await page.getByRole('button', { name: 'Mark Storage paid for Sun, Jan 31' }).click();
-    await expect(nextOf(page, 'Storage')).toHaveText('Next: Sun, Feb 28');
+    await expect(nextOf(page, 'Storage')).toHaveText('Next Sun, Feb 28');
     await page.getByRole('radio', { name: '60 days' }).check();
     await page.getByRole('button', { name: 'Mark Storage paid for Sun, Feb 28' }).click();
-    await expect(nextOf(page, 'Storage')).toHaveText('Next: Wed, Mar 31');
+    await expect(nextOf(page, 'Storage')).toHaveText('Next Wed, Mar 31');
   });
 
   test('M1 only the latest payment can be undone, and the notice goes away on the next change', async ({ page }) => {
@@ -95,7 +95,7 @@ test.describe('mark as paid', () => {
 
     await undo(page).click();
     await expect(summary(page).nextDate).toHaveText('Tue, Dec 15');
-    await expect(nextOf(page, 'Rent')).toHaveText('Next: Sun, Jan 3, 2027');
+    await expect(nextOf(page, 'Rent')).toHaveText('Next Sun, Jan 3, 2027');
 
     await page.getByRole('button', { name: 'Mark Hydro paid for Tue, Dec 15' }).click();
     await page.getByRole('button', { name: 'Edit Rent' }).click();
@@ -111,7 +111,7 @@ test.describe('mark as paid', () => {
     await page.getByLabel('Name').fill('Locker');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
-    await expect(nextOf(page, 'Locker')).toHaveText('Next: Sun, Feb 28');
+    await expect(nextOf(page, 'Locker')).toHaveText('Next Sun, Feb 28');
   });
 
   test('M1 changing the due date of a paid bill starts its schedule again', async ({ page }) => {
@@ -122,7 +122,7 @@ test.describe('mark as paid', () => {
     await page.getByLabel('Next due').fill('2026-12-20');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
-    await expect(nextOf(page, 'Rent')).toHaveText('Next: Sun, Dec 20');
+    await expect(nextOf(page, 'Rent')).toHaveText('Next Sun, Dec 20');
     expect((await storedBills(page)).find((bill) => bill.name === 'Rent')).not.toHaveProperty('paidThrough');
   });
 
@@ -190,7 +190,7 @@ test.describe('amount changes each time', () => {
 
     await expect(page.locator('.bill', { hasText: 'Hydro' }).getByTestId('bill-amount')).toHaveText('about $112.45');
     await expect(page.locator('.bill', { hasText: 'Rent' }).getByTestId('bill-amount')).toHaveText('$1,800.00');
-    await expect(page.locator('.bill', { hasText: 'Hydro' }).getByTestId('monthly-share')).toHaveText('about $112.45');
+    await expect(page.locator('.bill', { hasText: 'Hydro' }).locator('.bill-share')).toHaveCount(0);
     await expect(page.locator('li[data-date="2026-12-15"] .money')).toHaveText('about $112.45');
     await expect(summary(page).total).toHaveText('$1,912.45');
     await expect(page.getByTestId('total-due-detail')).toHaveText('2 payments through Wed, Dec 30. Includes estimates.');

@@ -1,6 +1,9 @@
-import { CADENCES, compareByDateThenName, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
+import { CADENCES, compareByDateThenName, daysBetween, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
 import { formatBillAmount, formatCents, formatEstimate, isEstimate } from './money.js';
 import { element, formatDay, paidButton, plural, relativeDay } from './format.js';
+import { applyBillColor } from './bill-color.js';
+
+const SOON_DAYS = 3;
 
 function nameSpan(className, name) {
   const span = element('span', className, name);
@@ -66,6 +69,8 @@ export function renderUpcoming({ doc, summary, todayIso, rangeDays }) {
   for (const { bill, date } of summary.upcoming) {
     const item = element('li', 'upcoming-item');
     item.dataset.date = date;
+    applyBillColor(item, bill);
+    if (daysBetween(todayIso, date) <= SOON_DAYS) item.classList.add('is-soon');
     const when = element('div', 'upcoming-when');
     when.append(element('span', 'upcoming-date', formatDay(date, todayIso)), element('span', 'upcoming-relative', relativeDay(date, todayIso)));
     item.append(when, nameSpan('upcoming-name', bill.name), element('span', 'money', formatBillAmount(bill)));
@@ -82,23 +87,27 @@ export function renderBillRows({ doc, bills, todayIso }) {
   for (const { bill, date } of sorted) {
     const item = element('li', 'bill');
     item.dataset.id = bill.id;
+    applyBillColor(item, bill);
 
     const name = nameSpan('bill-name', bill.name);
 
     const amount = element('span', 'money bill-amount', formatBillAmount(bill));
     amount.dataset.testid = 'bill-amount';
 
-    const share = element('span', 'bill-share');
-    const formula = CADENCES[bill.cadence].formula;
-    if (formula) share.append(element('span', 'bill-formula money', `${formatBillAmount(bill)} ${formula} = `));
-    const shareAmount = element('span', 'money', formatEstimate(monthlyEquivalent(bill), isEstimate(bill)));
-    shareAmount.dataset.testid = 'monthly-share';
-    share.append(shareAmount, ' a month');
-
-    const next = element('span', 'bill-next', `Next: ${formatDay(date, todayIso)}`);
+    const next = element('span', 'bill-next', `Next ${formatDay(date, todayIso)}`);
     next.dataset.date = date;
     const meta = element('div', 'bill-meta');
     meta.append(element('span', 'bill-cadence', CADENCES[bill.cadence].label), next);
+
+    let share = null;
+    if (bill.cadence !== 'monthly') {
+      share = element('span', 'bill-share');
+      const shareText = formatEstimate(monthlyEquivalent(bill), isEstimate(bill));
+      share.title = `${formatBillAmount(bill)} ${CADENCES[bill.cadence].formula} = ${shareText}`;
+      const shareAmount = element('span', 'money', shareText);
+      shareAmount.dataset.testid = 'monthly-share';
+      share.append(shareAmount, ' a month');
+    }
 
     const actions = element('div', 'bill-actions');
     const edit = element('button', 'btn btn-ghost btn-small', 'Edit');
@@ -111,7 +120,7 @@ export function renderBillRows({ doc, bills, todayIso }) {
     remove.dataset.action = 'delete';
     actions.append(edit, remove);
 
-    item.append(name, amount, meta, share, actions);
+    item.append(name, amount, meta, ...(share ? [share] : []), actions);
     list.append(item);
   }
 }

@@ -9,7 +9,7 @@
   <meta property="og:type" content="website">
   <meta property="og:description" content="See what bill is due next, what leaves your account in the next 30 days, and how much to set aside each month.">
   <meta name="description" content="See what bill is due next, what leaves your account in the next 30 days, and how much to set aside each month.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='5' width='26' height='24' rx='5' fill='%230a6b6b'/%3E%3Crect x='3' y='5' width='26' height='8' rx='4' fill='%23085757'/%3E%3Crect x='9' y='17' width='5' height='5' rx='1' fill='white'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%230a6b6b'/%3E%3Crect x='7' y='9' width='26' height='24' rx='5' fill='white'/%3E%3Cpath d='M7 14a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v3H7z' fill='%23085757'/%3E%3Ccircle cx='28.5' cy='29.5' r='8.5' fill='%23f2a53a'/%3E%3Ccircle cx='28.5' cy='29.5' r='5' fill='none' stroke='%23b86f0f' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
   <script>
     // Counts page visits on the published site only, so local runs and tests make no outside requests.
@@ -25,8 +25,23 @@
 <body>
   <div class="page">
     <header class="site-header">
-      <h1>Bill Calendar</h1>
-      <p class="tagline">Free. No sign-up. Your bills stay in this browser.</p>
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+          <rect class="mark-tile" width="40" height="40" rx="11"/>
+          <rect class="mark-page" x="7" y="9" width="26" height="24" rx="5"/>
+          <path class="mark-top" d="M7 14a5 5 0 0 1 5-5h16a5 5 0 0 1 5 5v3H7z"/>
+          <rect class="mark-page" x="13" y="6" width="3.5" height="7" rx="1.75"/>
+          <rect class="mark-page" x="23.5" y="6" width="3.5" height="7" rx="1.75"/>
+          <rect class="mark-dot" x="11" y="21" width="4" height="4" rx="1"/>
+          <rect class="mark-dot" x="17" y="21" width="4" height="4" rx="1"/>
+          <circle class="mark-coin" cx="28.5" cy="29.5" r="8.5"/>
+          <circle class="mark-coin-ring" cx="28.5" cy="29.5" r="5"/>
+        </svg>
+        <div class="brand-text">
+          <h1>Bill Calendar</h1>
+          <p class="tagline">Free. No sign-up. Your bills stay in this browser.</p>
+        </div>
+      </div>
       <p class="intro" id="intro">Add your bills once. See what is due next, what goes out in the next 30 days, and how much to put aside for the yearly ones.</p>
     </header>
 
@@ -221,6 +236,7 @@
         <div class="backup-status" id="backup-status" data-testid="backup-status">
           <p class="backup-date" id="backup-date" data-testid="backup-date"></p>
           <p class="backup-nudge" id="backup-nudge" data-testid="backup-nudge" hidden></p>
+          <button type="button" class="btn btn-quiet btn-small backup-nudge-action" id="backup-nudge-download" hidden>Download now</button>
         </div>
 
         <div class="data-groups">

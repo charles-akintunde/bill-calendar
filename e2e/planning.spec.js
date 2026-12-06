@@ -214,7 +214,7 @@ test.describe('review fixes', () => {
 });
 
 test.describe('persona quick wins', () => {
-  test('W1 each bill shows how its monthly share is worked out, and monthly bills show no formula', async ({ page }) => {
+  test('W1 only bills that are not monthly show their monthly share, and the working out is in the tooltip', async ({ page }) => {
     await openApp(page, {
       seed: makeBills(
         { name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' },
@@ -226,12 +226,15 @@ test.describe('persona quick wins', () => {
     });
     const shareOf = (name) => rows(page).filter({ hasText: name }).locator('.bill-share');
 
-    await expect(shareOf('Gym')).toHaveText('$27.12 x 26 / 12 = $58.76 a month');
-    await expect(shareOf('Groceries')).toHaveText('$10.00 x 52 / 12 = $43.33 a month');
-    await expect(shareOf('Water')).toHaveText('$90.00 / 3 = $30.00 a month');
-    await expect(shareOf('Car insurance')).toHaveText('$1,440.00 / 12 = $120.00 a month');
-    await expect(shareOf('Rent')).toHaveText('$1,800.00 a month');
-    await expect(shareOf('Rent').locator('.bill-formula')).toHaveCount(0);
+    await expect(shareOf('Gym')).toHaveText('$58.76 a month');
+    await expect(shareOf('Gym')).toHaveAttribute('title', '$27.12 x 26 / 12 = $58.76');
+    await expect(shareOf('Groceries')).toHaveText('$43.33 a month');
+    await expect(shareOf('Groceries')).toHaveAttribute('title', '$10.00 x 52 / 12 = $43.33');
+    await expect(shareOf('Water')).toHaveText('$30.00 a month');
+    await expect(shareOf('Water')).toHaveAttribute('title', '$90.00 / 3 = $30.00');
+    await expect(shareOf('Car insurance')).toHaveText('$120.00 a month');
+    await expect(shareOf('Car insurance')).toHaveAttribute('title', '$1,440.00 / 12 = $120.00');
+    await expect(shareOf('Rent')).toHaveCount(0);
   });
 
   test('W2 how often stays on the last value used after adding a bill', async ({ page }) => {
@@ -239,7 +242,7 @@ test.describe('persona quick wins', () => {
     await addBill(page, { name: 'Car insurance', amount: '1440', cadence: 'Yearly', nextDue: '2027-03-15' });
 
     await expect(page.getByLabel('How often', { exact: true })).toHaveValue('yearly');
-    await expect(page.getByLabel('Name')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeFocused();
   });
 
   test('W3 confirming a delete removes the bill and saves it before the dialog finishes closing', async ({ page }) => {

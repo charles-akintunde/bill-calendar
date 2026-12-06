@@ -13,7 +13,7 @@ const S14_BILLS_AND_GYM = makeBills(
 );
 
 test.describe('view tabs', () => {
-  test('the list is the default view and the three answers and the add form stay above the tabs', async ({ page }) => {
+  test('the list is the default view and the three answers and the add button stay above the tabs', async ({ page }) => {
     await openApp(page, { seed: S14_BILLS_AND_GYM });
 
     await expect(page.getByRole('tab', { name: 'List' })).toHaveAttribute('aria-selected', 'true');
@@ -21,9 +21,9 @@ test.describe('view tabs', () => {
     await expect(page.locator('#panel-calendar')).toBeHidden();
 
     const tabs = await page.locator('.tabs').boundingBox();
-    for (const target of ['card-next', 'card-total', 'card-set-aside', 'form-title']) {
-      const box = await page.getByTestId(target).boundingBox();
-      expect(box.y, target).toBeLessThan(tabs.y);
+    for (const target of [page.getByTestId('card-next'), page.getByTestId('card-total'), page.getByTestId('card-set-aside'), page.locator('#add-toggle')]) {
+      const box = await target.boundingBox();
+      expect(box.y).toBeLessThan(tabs.y);
     }
   });
 

@@ -1,8 +1,10 @@
 import { formatBillAmount, formatEstimate } from './money.js';
 import { element, formatDay, plural } from './format.js';
+import { applyBillColor } from './bill-color.js';
 
 function buildBillRow({ bill, date }, todayIso) {
   const item = element('li', 'pay-bill');
+  applyBillColor(item, bill);
   item.append(
     element('span', 'pay-bill-date', formatDay(date, todayIso)),
     Object.assign(element('span', 'pay-bill-name', bill.name), { dir: 'auto' }),

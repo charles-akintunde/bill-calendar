@@ -61,6 +61,7 @@ export function mountDataPanel({ doc, state, today, commit, makeId, getLastBacku
     setText(byId('backup-date'), `Last backup: ${lastBackup ? formatDay(lastBackup, todayIso, { withYear: true }) : 'never'}`);
     const nudge = byId('backup-nudge');
     nudge.hidden = !stale;
+    byId('backup-nudge-download').hidden = !stale;
     setText(
       nudge,
       age === null
@@ -225,6 +226,8 @@ export function mountDataPanel({ doc, state, today, commit, makeId, getLastBacku
     setLastBackup(todayIso);
     say('backup', `Backup file created: ${backupFileName(todayIso)}. Check your Downloads folder, then keep it somewhere outside this browser.`);
   });
+
+  byId('backup-nudge-download').addEventListener('click', () => byId('backup-download').click());
 
   byId('backup-restore').addEventListener('click', () => byId('backup-file').click());
   byId('backup-file').addEventListener('change', async (event) => {

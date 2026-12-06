@@ -47,7 +47,7 @@ test.describe('several tabs', () => {
     await tabB.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 
     await expect(tabA.locator('#flash')).toHaveText('Rent was deleted in another tab.');
-    await expect(tabA.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
+    await expect(tabA.getByRole('button', { name: 'Add a bill' })).toBeVisible();
     await expect(tabA.getByLabel('Amount', { exact: true })).toHaveValue('');
     await expect(rows(tabA)).toHaveCount(1);
     expect((await storedBills(tabA)).map((bill) => bill.name)).toEqual(['Hydro']);
@@ -58,10 +58,7 @@ test.describe('several tabs', () => {
       expect(report.ratio, `${scheme} flash`).toBeGreaterThanOrEqual(4.5);
     }
 
-    await tabA.getByLabel('Name').fill('Phone');
-    await tabA.getByLabel('Amount', { exact: true }).fill('65');
-    await tabA.getByLabel('Next due').fill('2026-12-18');
-    await tabA.getByRole('button', { name: 'Add bill' }).click();
+    await addBill(tabA, { name: 'Phone', amount: '65', nextDue: '2026-12-18' });
     await expect(tabA.locator('#flash')).toBeHidden();
   });
 
@@ -154,8 +151,10 @@ test.describe('more ways to pay', () => {
     await addBill(page, { name: 'Car insurance', amount: '1890', cadence: 'Every 6 months', nextDue: '2027-03-15' });
 
     const shareOf = (name) => rows(page).filter({ hasText: name }).locator('.bill-share');
-    await expect(shareOf('Hydro')).toHaveText('$64.10 / 2 = $32.05 a month');
-    await expect(shareOf('Car insurance')).toHaveText('$1,890.00 / 6 = $315.00 a month');
+    await expect(shareOf('Hydro')).toHaveText('$32.05 a month');
+    await expect(shareOf('Hydro')).toHaveAttribute('title', '$64.10 / 2 = $32.05');
+    await expect(shareOf('Car insurance')).toHaveText('$315.00 a month');
+    await expect(shareOf('Car insurance')).toHaveAttribute('title', '$1,890.00 / 6 = $315.00');
     await expect(summary(page).setAside).toHaveText('$347.05');
     await expect(rows(page).filter({ hasText: 'Hydro' }).locator('.bill-cadence')).toHaveText('Every 2 months');
   });
@@ -328,18 +327,28 @@ test.describe('add form on phones', () => {
 });
 
 test.describe('add form on desktop', () => {
-  test('C6 desktop keeps the form open with no extra button, even with bills', async ({ page }) => {
+  test('C6 desktop folds the form behind the Add a bill button when there are bills, and opens it with no bills', async ({ page }) => {
     await openApp(page, { seed: makeBills({ name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' }) });
+    await expect(page.getByLabel('Name')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Add a bill' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Add a bill' }).click();
+    await expect(page.getByLabel('Name')).toBeVisible();
+    await expect(page.getByLabel('Name')).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByLabel('Name')).toBeHidden();
+
+    await page.getByRole('button', { name: 'Edit Rent' }).click();
+    await expect(page.getByLabel('Name')).toBeVisible();
+    await expect(page.getByLabel('Name')).toHaveValue('Rent');
+  });
+
+  test('C6 desktop keeps the form open on the first visit with no bills', async ({ page }) => {
+    await openApp(page);
     await expect(page.getByLabel('Name')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a bill' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Cancel' })).toBeHidden();
-  });
-
-  test('C6 resizing a desktop window down to phone width folds the form away', async ({ page }) => {
-    await openApp(page, { seed: makeBills({ name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' }) });
-    await page.setViewportSize({ width: 375, height: 740 });
-    await expect(page.getByLabel('Name')).toBeHidden();
-    await page.setViewportSize({ width: 1280, height: 720 });
-    await expect(page.getByLabel('Name')).toBeVisible();
   });
 });

@@ -1,9 +1,13 @@
 import { addDays, monthBounds, monthOccurrences, nextDue, weekdayOf } from './schedule.js';
 import { formatBillAmount, formatEstimate, isEstimate } from './money.js';
 import { element, formatDay, formatMonth, paidButton, plural } from './format.js';
+import { applyBillColor } from './bill-color.js';
 
 const WEEK_LENGTH = 7;
 const MAX_CHIPS = 2;
+const SUNDAY = 0;
+const SATURDAY = 6;
+const HEAVY_DAY_CENTS = 50000;
 
 function sumCents(entries) {
   return entries.reduce((sum, entry) => sum + entry.bill.amountCents, 0);
@@ -24,6 +28,7 @@ function groupByDate(entries) {
 
 function buildChip(bill) {
   const chip = element('span', 'chip');
+  applyBillColor(chip, bill);
   chip.append(Object.assign(element('span', 'chip-name', bill.name), { dir: 'auto' }), element('span', 'chip-amount', formatBillAmount(bill)));
   return chip;
 }
@@ -36,6 +41,8 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
     cell.setAttribute('aria-current', 'date');
   }
   if (date < todayIso && date.slice(0, 7) === todayIso.slice(0, 7)) cell.classList.add('is-past');
+  const weekday = weekdayOf(date);
+  if (weekday === SUNDAY || weekday === SATURDAY) cell.classList.add('is-weekend');
   const number = element('span', 'day-number', String(Number(date.slice(8))));
 
   if (!entries) {
@@ -52,6 +59,7 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
     `${formatDay(date, todayIso, { withYear: true })}, ${plural(entries.length, 'bill')}, ${sumLabel(entries)}`,
   );
   if (date === selectedDate) cell.classList.add('is-selected');
+  if (sumCents(entries) >= HEAVY_DAY_CENTS) cell.classList.add('is-heavy');
 
   const chips = element('span', 'day-chips');
   for (const { bill } of entries.slice(0, MAX_CHIPS)) chips.append(buildChip(bill));
@@ -105,6 +113,7 @@ export function renderDayDetail({ container, bills, monthKey, date, todayIso }) 
   const list = element('ul', 'day-detail-list');
   for (const { bill } of entries) {
     const item = element('li');
+    applyBillColor(item, bill);
     item.append(Object.assign(element('span', 'day-detail-name', bill.name), { dir: 'auto' }), element('span', 'money', formatBillAmount(bill)));
     if (date === nextDue(bill, todayIso)) item.append(paidButton({ bill, date, todayIso }));
     list.append(item);
@@ -115,7 +124,23 @@ export function renderDayDetail({ container, bills, monthKey, date, todayIso }) 
   replaceIfChanged(container, fresh);
 }
 
-export function renderYear({ list, summary, totals, peaks }) {
+function billSegments(entries) {
+  const centsById = new Map();
+  for (const { bill } of entries) {
+    const known = centsById.get(bill.id);
+    centsById.set(bill.id, { bill, cents: (known?.cents ?? 0) + bill.amountCents });
+  }
+  return [...centsById.values()]
+    .sort((a, b) => b.cents - a.cents)
+    .map(({ bill, cents }) => {
+      const segment = element('span', 'year-segment');
+      applyBillColor(segment, bill);
+      segment.style.flexGrow = String(cents);
+      return segment;
+    });
+}
+
+export function renderYear({ list, summary, bills, totals, peaks }) {
   const largest = Math.max(...totals.map((entry) => entry.totalCents));
   list.replaceChildren();
 
@@ -141,6 +166,7 @@ export function renderYear({ list, summary, totals, peaks }) {
     const bar = element('span', 'year-bar');
     const fill = element('span', 'year-fill');
     fill.style.width = largest > 0 ? `${Math.round((entry.totalCents / largest) * 100)}%` : '0%';
+    fill.append(...billSegments(monthOccurrences(bills, entry.month)));
     bar.append(fill);
 
     button.append(label, bar, element('span', 'year-total money', formatEstimate(entry.totalCents, entry.hasEstimate)));
