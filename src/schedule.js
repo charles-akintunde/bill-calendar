@@ -120,6 +120,25 @@ export function nonMonthlySetAside(bills) {
   return { count: nonMonthly.length, cents: nonMonthly.reduce((sum, bill) => sum + monthlyEquivalent(bill), 0) };
 }
 
+export function monthlyShares(bills) {
+  const entries = bills.map((bill) => ({ bill, monthlyCents: monthlyEquivalent(bill) }));
+  const totalCents = entries.reduce((sum, entry) => sum + entry.monthlyCents, 0);
+  return entries
+    .map((entry) => ({ ...entry, percent: totalCents === 0 ? 0 : (entry.monthlyCents * 100) / totalCents }))
+    .sort((a, b) => {
+      if (a.monthlyCents !== b.monthlyCents) return b.monthlyCents - a.monthlyCents;
+      const byName = a.bill.name.localeCompare(b.bill.name, 'en', { sensitivity: 'base' });
+      if (byName !== 0) return byName;
+      return a.bill.id < b.bill.id ? -1 : a.bill.id > b.bill.id ? 1 : 0;
+    });
+}
+
+export function weekGroup(todayIso, dateIso) {
+  const endOfThisWeek = addDays(todayIso, 6 - weekdayOf(todayIso));
+  if (dateIso <= endOfThisWeek) return 'this';
+  return dateIso <= addDays(endOfThisWeek, 7) ? 'next' : 'later';
+}
+
 export function compareByDateThenName(a, b) {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
   const byName = a.bill.name.localeCompare(b.bill.name, 'en', { sensitivity: 'base' });

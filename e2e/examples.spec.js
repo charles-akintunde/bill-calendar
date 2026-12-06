@@ -25,7 +25,7 @@ test.describe('first visit and example bills', () => {
     await expect(page.locator('#intro')).toBeHidden();
     await expect(page.getByRole('heading', { name: 'No bills yet' })).toBeHidden();
     await expect(summary(page).setAside).toHaveText('$128.25');
-    await expect(summary(page).setAsideDetail).toHaveText("For 2 bills that don't come every month.");
+    await expect(summary(page).setAsideDetail).toHaveText('So yearly and quarterly bills like Car insurance are covered when they come.');
     await expect(summary(page).setAsideAll).toHaveText('All bills: $2,188.35 a month');
     await expect(summary(page).nextDetail).toContainText('Gym');
   });
@@ -94,7 +94,7 @@ test.describe('set aside card', () => {
     await openApp(page);
     await addBill(page, { name: 'Prime', amount: '99', cadence: 'Yearly', nextDue: '2027-02-02' });
     await expect(summary(page).setAside).toHaveText('$8.25');
-    await expect(summary(page).setAsideDetail).toHaveText("For 1 bill that doesn't come every month.");
+    await expect(summary(page).setAsideDetail).toHaveText('So yearly and quarterly bills like Prime are covered when they come.');
   });
 
   test('E9 the card and the 12 month view agree that a weekly bill is not a non-monthly bill', async ({ page }) => {

@@ -194,7 +194,7 @@ test.describe('safety', () => {
     const foreign = requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'));
     expect(foreign).toEqual([]);
     expect(requests.map((url) => new URL(url, origin).pathname).sort()).toEqual(
-      ['/', '/src/app.js', '/src/backup.js', '/src/bill-color.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/pay-view.js', '/src/paydays.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
+      ['/', '/src/app.js', '/src/backup.js', '/src/bill-color.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/explain.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/pay-view.js', '/src/paydays.js', '/src/schedule.js', '/src/share-view.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
     );
     expect(sockets).toEqual([]);
   });
@@ -205,6 +205,11 @@ test.describe('keyboard', () => {
     await openApp(page);
     const dateOrder = await detectDateOrder(page);
 
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'How is Next due worked out?' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'How is Save each month for big bills worked out?' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Name')).toBeFocused();
     await page.keyboard.type('Rent');

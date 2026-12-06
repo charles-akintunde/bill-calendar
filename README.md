@@ -1,6 +1,6 @@
 # Bill Calendar
 
-A small bill tracker that answers three questions at a glance: what is due next, how much goes out in the next 30 days, and how much to set aside each month so yearly and quarterly bills never surprise you.
+A small bill tracker that answers three questions at a glance: what is due next, how much goes out in the next 30 days, and how much to save each month for big bills so yearly and quarterly bills never surprise you.
 
 Free, no sign-up, no network requests. Bills are saved only in this browser (localStorage). Amounts are in Canadian dollars.
 
@@ -55,7 +55,7 @@ Bills are stored in this browser's localStorage, which belongs to the whole orig
 ## Rules worth knowing
 
 - Money is integer cents. Each bill's monthly figure is rounded, and every total is a sum of those rounded figures, so the cards always match the list.
-- "Set aside each month" counts only bills that come less often than monthly (every 2 months, quarterly, every 6 months, yearly), the same rule the 12 month view uses. Weekly and every 2 weeks bills are left out of that figure, and the smaller "All bills" line shows the monthly share of everything.
+- "Save each month for big bills" counts only bills that come less often than monthly (every 2 months, quarterly, every 6 months, yearly), the same rule the 12 month view uses. Weekly and every 2 weeks bills are left out of that figure, and the smaller "All bills" line shows the monthly share of everything.
 - "Try with example bills" adds 8 made-up bills whose ids start with `example-`. "Remove example bills" deletes only those; every other bill is kept.
 - A monthly, quarterly or yearly bill keeps its original day: 31 Jan, 28 Feb, 31 Mar. A yearly bill on 29 Feb falls on 28 Feb in non-leap years.
 - A due date in the past rolls forward to the first date on or after today.

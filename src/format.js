@@ -22,6 +22,10 @@ export function plural(count, word) {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }
 
+export function formatPercent(percent) {
+  return percent < 1 ? '<1%' : `${Math.round(percent)}%`;
+}
+
 export function formatDay(iso, todayIso, { withYear = false } = {}) {
   const sameYear = iso.slice(0, 4) === todayIso.slice(0, 4);
   return (withYear || !sameYear ? dayWithYear : dayWithoutYear).format(toUtcDate(iso));

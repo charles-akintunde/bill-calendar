@@ -124,7 +124,7 @@ test.describe('review fixes', () => {
     });
 
     await expect(summary(page).setAside).toHaveText('$158.25');
-    await expect(summary(page).setAsideDetail).toHaveText("For 3 bills that don't come every month.");
+    await expect(summary(page).setAsideDetail).toHaveText('So yearly and quarterly bills like Car insurance are covered when they come.');
     await expect(summary(page).setAsideAll).toHaveText('All bills: $1,958.25 a month');
   });
 
@@ -187,7 +187,7 @@ test.describe('review fixes', () => {
       ),
     });
     await expect(summary(page).setAside).toHaveText('$162.58');
-    await expect(summary(page).setAsideDetail).toHaveText("For 2 bills that don't come every month.");
+    await expect(summary(page).setAsideDetail).toHaveText('So yearly and quarterly bills like Insurance are covered when they come.');
     await expect(summary(page).setAsideAll).toHaveText('All bills: $2,010.25 a month');
   });
 

@@ -20,6 +20,8 @@ import { renderBillRows, renderSummaryCards, renderUpcoming } from './list.js';
 import { mountDataPanel } from './data-panel.js';
 import { PAY_CADENCES, planPayPeriods } from './paydays.js';
 import { renderPayPeriods } from './pay-view.js';
+import { explainContent } from './explain.js';
+import { renderShare } from './share-view.js';
 
 const FIELDS = ['name', 'amount', 'nextDue'];
 const MONTHS_AHEAD = 12;
@@ -107,12 +109,47 @@ export function mountApp(doc, { store, today }) {
   let viewMonth = monthKeyOf(today());
   let selectedDate = null;
   let lastRenderedToday = null;
+  let shareExpanded = false;
+  let explainKind = null;
+  let explainTrigger = null;
+  let latestSummary = null;
 
   let dataPanel;
 
   function announce(message) {
     setText(byId('announcer'), message);
   }
+
+  const explainDialog = byId('explain-dialog');
+
+  function fillExplain() {
+    const { title, nodes } = explainContent(explainKind, { bills: state.bills(), summary: latestSummary, todayIso: lastRenderedToday, rangeDays });
+    setText(byId('explain-title'), title);
+    byId('explain-body').replaceChildren(...nodes);
+  }
+
+  for (const button of doc.querySelectorAll('[data-explain]')) {
+    button.addEventListener('click', () => {
+      explainKind = button.dataset.explain;
+      explainTrigger = button;
+      fillExplain();
+      explainDialog.showModal();
+      byId('explain-close').focus();
+    });
+  }
+  byId('explain-close').addEventListener('click', () => explainDialog.close());
+  explainDialog.addEventListener('click', (event) => {
+    if (event.target === explainDialog) explainDialog.close();
+  });
+  explainDialog.addEventListener('close', () => {
+    explainKind = null;
+    explainTrigger?.focus();
+  });
+
+  byId('share-toggle').addEventListener('click', () => {
+    shareExpanded = !shareExpanded;
+    renderShare({ doc, bills: state.bills(), expanded: shareExpanded });
+  });
 
   function renderNotices() {
     const problem = state.problem();
@@ -206,6 +243,9 @@ export function mountApp(doc, { store, today }) {
     renderNotices();
     const summary = renderSummaryCards({ doc, bills, todayIso, rangeDays });
     renderUpcoming({ doc, summary, todayIso, rangeDays });
+    renderShare({ doc, bills, expanded: shareExpanded });
+    latestSummary = summary;
+    if (explainKind) fillExplain();
     renderBillRows({ doc, bills, todayIso });
     const empty = bills.length === 0;
     byId('empty-state').hidden = !empty;

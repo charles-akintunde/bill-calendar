@@ -245,9 +245,11 @@ test.describe('add form on phones', () => {
     await expect(page.getByLabel('Name')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Add a bill' })).toBeVisible();
     const lastCard = await page.getByTestId('card-set-aside').boundingBox();
+    const share = await page.locator('#share-panel').boundingBox();
     const tabs = await page.locator('.tabs').boundingBox();
-    expect(tabs.y - (lastCard.y + lastCard.height)).toBeLessThan(100);
-    expect(tabs.y + tabs.height).toBeLessThanOrEqual(740);
+    expect(share.y - (lastCard.y + lastCard.height)).toBeLessThan(40);
+    expect(tabs.y - (share.y + share.height)).toBeLessThan(100);
+    expect(share.y + share.height).toBeLessThanOrEqual(740);
     await expectNoHorizontalScroll(page);
   });
 
@@ -274,6 +276,8 @@ test.describe('add form on phones', () => {
 
   test('C6 the whole add flow works with the keyboard alone', async ({ page }) => {
     await openApp(page, { seed });
+    for (let infoButtons = 0; infoButtons < 3; infoButtons += 1) await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'How is Save each month for big bills worked out?' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Add a bill' })).toBeFocused();
     await page.keyboard.press('Enter');

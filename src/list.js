@@ -1,4 +1,4 @@
-import { CADENCES, compareByDateThenName, daysBetween, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
+import { CADENCES, compareByDateThenName, daysBetween, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize, weekGroup } from './schedule.js';
 import { formatBillAmount, formatCents, formatEstimate, isEstimate } from './money.js';
 import { element, formatDay, paidButton, plural, relativeDay } from './format.js';
 import { applyBillColor } from './bill-color.js';
@@ -37,6 +37,7 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
   }
 
   byTestId('total-due-label').textContent = `Due in the next ${rangeDays} days`;
+  doc.getElementById('explain-total-name').textContent = `How is Due in the next ${rangeDays} days worked out?`;
   byTestId('total-due').textContent = formatCents(summary.totalDueCents);
   const estimateNote = summary.upcoming.some((entry) => isEstimate(entry.bill)) ? ' Includes estimates.' : '';
   byTestId('total-due-detail').textContent = summary.upcoming.length
@@ -45,10 +46,11 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
 
   const setAside = nonMonthlySetAside(bills);
   byTestId('set-aside').textContent = formatCents(setAside.cents);
+  const largest = bills.filter(isNonMonthly).sort((a, b) => b.amountCents - a.amountCents || a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))[0];
   byTestId('set-aside-detail').textContent = !bills.length
     ? 'Add bills to see how much to set aside.'
-    : setAside.count
-      ? `For ${plural(setAside.count, 'bill')} that ${setAside.count === 1 ? "doesn't" : "don't"} come every month.${bills.filter(isNonMonthly).some(isEstimate) ? ' Includes estimates.' : ''}`
+    : largest
+      ? `So yearly and quarterly bills like ${largest.name} are covered when they come.${bills.filter(isNonMonthly).some(isEstimate) ? ' Includes estimates.' : ''}`
       : 'All your bills come monthly or more often.';
   const allBills = byTestId('set-aside-large');
   allBills.hidden = bills.length === 0;
@@ -57,16 +59,30 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
   return summary;
 }
 
+const WEEK_GROUP_TITLES = { this: 'This week', next: 'Next week', later: 'Later' };
+
 export function renderUpcoming({ doc, summary, todayIso, rangeDays }) {
-  const list = doc.getElementById('upcoming-list');
-  list.replaceChildren();
+  const container = doc.getElementById('upcoming-list');
+  container.replaceChildren();
   doc.getElementById('upcoming-note').textContent = `next ${rangeDays} days`;
   const empty = doc.getElementById('upcoming-empty');
   empty.hidden = summary.upcoming.length > 0;
   empty.textContent = `Nothing is due in the next ${rangeDays} days.`;
   for (const radio of doc.querySelectorAll('input[name="range"]')) radio.checked = Number(radio.value) === rangeDays;
 
+  let list = null;
+  let currentGroup = null;
   for (const { bill, date } of summary.upcoming) {
+    const group = weekGroup(todayIso, date);
+    if (group !== currentGroup) {
+      currentGroup = group;
+      const section = element('section', 'upcoming-group');
+      section.dataset.group = group;
+      const heading = element('h3', 'upcoming-group-title', WEEK_GROUP_TITLES[group]);
+      list = element('ol', 'upcoming-list');
+      section.append(heading, list);
+      container.append(section);
+    }
     const item = element('li', 'upcoming-item');
     item.dataset.date = date;
     applyBillColor(item, bill);

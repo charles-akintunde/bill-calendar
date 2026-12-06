@@ -6,10 +6,12 @@ import {
   isValidDate,
   lastDueOnOrBefore,
   monthlyEquivalent,
+  monthlyShares,
   nextDue,
   nonMonthlySetAside,
   occurrences,
   summarize,
+  weekGroup,
   windowEnd,
 } from '../src/schedule.js';
 
@@ -309,5 +311,72 @@ describe('paidThrough', () => {
     const paid = { ...rent, nextDue: '2026-11-03', paidThrough: '2026-12-03' };
     assert.equal(editableDueDate(paid, '2026-12-01').value, '2027-01-03');
     assert.equal(lastDueOnOrBefore(paid, '2026-12-05'), lastDueOnOrBefore(rent, '2026-12-05'));
+  });
+});
+
+describe('monthlyShares', () => {
+  const rent = bill({ id: 'rent', name: 'Rent', amountCents: 180000 });
+  const hydro = bill({ id: 'hydro', name: 'Hydro', amountCents: 11245 });
+  const phone = bill({ id: 'phone', name: 'Phone', amountCents: 6500 });
+  const netflix = bill({ id: 'netflix', name: 'Netflix', amountCents: 1649 });
+  const spotify = bill({ id: 'spotify', name: 'Spotify', amountCents: 1199 });
+  const gym = bill({ id: 'gym', name: 'Gym', amountCents: 2500, cadence: 'biweekly' });
+  const car = bill({ id: 'car', name: 'Car insurance', amountCents: 144000, cadence: 'yearly' });
+  const prime = bill({ id: 'prime', name: 'Amazon Prime', amountCents: 9900, cadence: 'yearly' });
+
+  it('ranks the example bills by monthly share, Rent first with 180000 of 218835 cents', () => {
+    const shares = monthlyShares([hydro, rent, gym, car, prime, phone, netflix, spotify]);
+    assert.deepEqual(
+      shares.map((entry) => [entry.bill.name, entry.monthlyCents]),
+      [['Rent', 180000], ['Car insurance', 12000], ['Hydro', 11245], ['Phone', 6500], ['Gym', 5417], ['Netflix', 1649], ['Spotify', 1199], ['Amazon Prime', 825]],
+    );
+    assert.equal(shares[0].percent, (180000 * 100) / 218835);
+    assert.equal(Math.round(shares[0].percent), 82);
+  });
+
+  it('a single bill is 100 percent', () => {
+    assert.deepEqual(monthlyShares([rent]), [{ bill: rent, monthlyCents: 180000, percent: 100 }]);
+  });
+
+  it('no bills gives an empty list', () => {
+    assert.deepEqual(monthlyShares([]), []);
+  });
+
+  it('ties are ordered by name, ignoring case, then by id', () => {
+    const names = (bills) => monthlyShares(bills).map((entry) => entry.bill.id);
+    const zed = bill({ id: 'z', name: 'zed', amountCents: 1000 });
+    const alpha = bill({ id: 'a2', name: 'Alpha', amountCents: 1000 });
+    const alphaToo = bill({ id: 'a1', name: 'Alpha', amountCents: 1000 });
+    assert.deepEqual(names([zed, alpha, alphaToo]), ['a1', 'a2', 'z']);
+    assert.deepEqual(names([alphaToo, alpha, zed]), ['a1', 'a2', 'z']);
+  });
+
+  it('a varying amount counts at its typical amount like any other bill', () => {
+    const shares = monthlyShares([bill({ id: 'e', name: 'Electric', amountCents: 3000, amountVaries: true }), bill({ id: 'w', name: 'Water', amountCents: 1000 })]);
+    assert.deepEqual(shares.map((entry) => [entry.bill.name, entry.percent]), [['Electric', 75], ['Water', 25]]);
+  });
+
+  it('a bill that rounds to zero a month has 0 percent and a zero total does not divide by zero', () => {
+    const tiny = bill({ id: 't', name: 'Tiny', amountCents: 1, cadence: 'yearly' });
+    assert.deepEqual(monthlyShares([tiny]), [{ bill: tiny, monthlyCents: 0, percent: 0 }]);
+  });
+});
+
+describe('weekGroup', () => {
+  const wednesday = '2026-12-02';
+
+  it('groups by calendar week, Sunday to Saturday', () => {
+    assert.equal(weekGroup(wednesday, '2026-12-02'), 'this');
+    assert.equal(weekGroup(wednesday, '2026-12-05'), 'this');
+    assert.equal(weekGroup(wednesday, '2026-12-06'), 'next');
+    assert.equal(weekGroup(wednesday, '2026-12-12'), 'next');
+    assert.equal(weekGroup(wednesday, '2026-12-13'), 'later');
+  });
+
+  it('on a Saturday only today is this week and on a Sunday the whole week is', () => {
+    assert.equal(weekGroup('2026-12-05', '2026-12-05'), 'this');
+    assert.equal(weekGroup('2026-12-05', '2026-12-06'), 'next');
+    assert.equal(weekGroup('2026-12-06', '2026-12-12'), 'this');
+    assert.equal(weekGroup('2026-12-06', '2026-12-13'), 'next');
   });
 });
