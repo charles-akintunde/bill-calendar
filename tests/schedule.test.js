@@ -6,10 +6,15 @@ import {
   isValidDate,
   lastDueOnOrBefore,
   monthlyEquivalent,
+  monthEntries,
+  monthTotals,
   monthlyShares,
   nextDue,
+  isNonMonthly,
   nonMonthlySetAside,
   occurrences,
+  oneTimeBuffer,
+  scheduledDates,
   summarize,
   weekGroup,
   windowEnd,
@@ -378,5 +383,169 @@ describe('weekGroup', () => {
     assert.equal(weekGroup('2026-12-05', '2026-12-06'), 'next');
     assert.equal(weekGroup('2026-12-06', '2026-12-12'), 'this');
     assert.equal(weekGroup('2026-12-06', '2026-12-13'), 'next');
+  });
+});
+
+describe('one time expenses', () => {
+  const dinner = bill({ id: 'o1', name: 'Dinner', amountCents: 8000, cadence: 'once', nextDue: '2026-12-20' });
+  const rent = bill({ id: 'r1', name: 'Rent', amountCents: 180000, cadence: 'monthly', nextDue: '2026-12-03' });
+  const insurance = bill({ id: 'y1', name: 'Insurance', amountCents: 120000, cadence: 'yearly', nextDue: '2027-03-15' });
+
+  it('has exactly one occurrence, its own date', () => {
+    assert.deepEqual(occurrences(dinner, '2026-12-01', '2027-12-31'), ['2026-12-20']);
+    assert.deepEqual(occurrences(dinner, '2026-12-20', '2026-12-20'), ['2026-12-20']);
+  });
+
+  it('has no occurrence outside the window, and is never rolled forward from a past date', () => {
+    assert.deepEqual(occurrences(dinner, '2026-12-21', '2030-12-31'), []);
+    assert.deepEqual(occurrences(dinner, '2025-01-01', '2026-12-19'), []);
+  });
+
+  it('nextDue is its date today or later and null once the date has passed', () => {
+    assert.equal(nextDue(dinner, '2026-12-01'), '2026-12-20');
+    assert.equal(nextDue(dinner, '2026-12-20'), '2026-12-20');
+    assert.equal(nextDue(dinner, '2026-12-21'), null);
+  });
+
+  it('marking it paid removes it from what is coming', () => {
+    const paid = { ...dinner, paidThrough: '2026-12-20' };
+    assert.equal(nextDue(paid, '2026-12-01'), null);
+    assert.deepEqual(occurrences(paid, '2026-12-01', '2026-12-31'), []);
+  });
+
+  it('its date is kept for editing and for the calendar file, past or not', () => {
+    assert.deepEqual(editableDueDate(dinner, '2027-06-01'), { value: '2026-12-20', hint: null });
+    assert.equal(lastDueOnOrBefore(dinner, '2027-06-01'), '2026-12-20');
+    assert.equal(lastDueOnOrBefore(dinner, '2026-12-01'), '2026-12-20');
+  });
+
+  it('is worth 0 a month and is not a non monthly bill', () => {
+    assert.equal(monthlyEquivalent(dinner), 0);
+    assert.equal(isNonMonthly(dinner), false);
+  });
+
+  it('is left out of the amount to set aside', () => {
+    assert.deepEqual(nonMonthlySetAside([dinner, insurance]), { count: 1, cents: 10000 });
+    assert.deepEqual(nonMonthlySetAside([dinner]), { count: 0, cents: 0 });
+  });
+
+  it('is left out of the monthly shares', () => {
+    const shares = monthlyShares([dinner, rent]);
+    assert.deepEqual(shares, [{ bill: rent, monthlyCents: 180000, percent: 100 }]);
+    assert.deepEqual(monthlyShares([dinner]), []);
+  });
+
+  it('adds to the window total and the all bills figure stays the monthly bills only', () => {
+    const summary = summarize([dinner, rent], '2026-12-01');
+    assert.equal(summary.totalDueCents, 188000);
+    assert.equal(summary.setAsideCents, 180000);
+  });
+
+  it('is skipped by the next due card once past, and the next bill is shown instead', () => {
+    const past = bill({ id: 'o2', name: 'Old', cadence: 'once', nextDue: '2026-11-01' });
+    assert.deepEqual(summarize([past, rent], '2026-12-01').next, { date: '2026-12-03', bills: [rent] });
+    assert.equal(summarize([past], '2026-12-01').next, null);
+  });
+
+  it('counts in the month totals but not as a large bill', () => {
+    const [december] = monthTotals([dinner, rent], '2026-12');
+    assert.equal(december.totalCents, 188000);
+    assert.deepEqual(december.largeBills, []);
+  });
+});
+
+describe('scheduled dates before the anchor', () => {
+  it('steps back from the anchor by the cadence', () => {
+    assert.deepEqual(scheduledDates(bill({ nextDue: '2026-12-03' }), '2026-09-01', '2026-12-31'), ['2026-09-03', '2026-10-03', '2026-11-03', '2026-12-03']);
+    assert.deepEqual(scheduledDates(bill({ cadence: 'biweekly', nextDue: '2026-12-04' }), '2026-11-01', '2026-11-30'), ['2026-11-06', '2026-11-20']);
+    assert.deepEqual(scheduledDates(bill({ cadence: 'yearly', nextDue: '2027-03-15' }), '2026-01-01', '2026-12-31'), ['2026-03-15']);
+  });
+
+  it('a monthly bill anchored on the 31st clamps to month end going backwards and returns to the 31st', () => {
+    const dates = scheduledDates(bill({ nextDue: '2026-12-31' }), '2026-08-01', '2026-12-31');
+    assert.deepEqual(dates, ['2026-08-31', '2026-09-30', '2026-10-31', '2026-11-30', '2026-12-31']);
+  });
+
+  it('a monthly bill anchored on the 31st lands on 29 February going back into a leap year', () => {
+    assert.deepEqual(scheduledDates(bill({ nextDue: '2028-03-31' }), '2028-01-01', '2028-03-31'), ['2028-01-31', '2028-02-29', '2028-03-31']);
+  });
+
+  it('a yearly bill anchored on 29 February falls on 28 February going back to a non leap year', () => {
+    assert.deepEqual(scheduledDates(bill({ cadence: 'yearly', nextDue: '2028-02-29' }), '2025-01-01', '2028-12-31'), ['2025-02-28', '2026-02-28', '2027-02-28', '2028-02-29']);
+  });
+
+  it('works when the anchor is far behind the window, and ignores paid', () => {
+    const paid = bill({ nextDue: '2025-01-15', paidThrough: '2026-12-15' });
+    assert.deepEqual(scheduledDates(paid, '2026-10-01', '2026-11-30'), ['2026-10-15', '2026-11-15']);
+  });
+
+  it('gives nothing for a one time expense', () => {
+    assert.deepEqual(scheduledDates(bill({ cadence: 'once', nextDue: '2026-10-15' }), '2026-10-01', '2026-10-31'), []);
+  });
+});
+
+describe('month entries', () => {
+  const today = '2026-12-10';
+  const rent = bill({ id: 'r1', name: 'Rent', cadence: 'monthly', nextDue: '2026-12-03', paidThrough: '2026-12-03' });
+  const dinner = bill({ id: 'o1', name: 'Dinner', cadence: 'once', nextDue: '2026-12-05' });
+  const concert = bill({ id: 'o2', name: 'Concert', cadence: 'once', nextDue: '2026-12-20' });
+  const summarized = (entries) => entries.map((entry) => [entry.bill.name, entry.date, entry.scheduled === true]);
+
+  it('past days of the current month are scheduled for repeating bills, even when paid, and real for one time bills', () => {
+    assert.deepEqual(summarized(monthEntries([rent, dinner, concert], '2026-12', today)), [
+      ['Rent', '2026-12-03', true],
+      ['Dinner', '2026-12-05', false],
+      ['Concert', '2026-12-20', false],
+    ]);
+  });
+
+  it('a past month shows repeating bills as scheduled and one time bills as they are', () => {
+    const old = bill({ id: 'o3', name: 'Repair', cadence: 'once', nextDue: '2026-10-09', paidThrough: '2026-10-09' });
+    assert.deepEqual(summarized(monthEntries([rent, old], '2026-10', today)), [
+      ['Rent', '2026-10-03', true],
+      ['Repair', '2026-10-09', false],
+    ]);
+  });
+
+  it('a future month uses the normal schedule and hides a paid one time bill', () => {
+    const paidLater = { ...concert, nextDue: '2027-01-10', paidThrough: '2027-01-10' };
+    assert.deepEqual(summarized(monthEntries([rent, paidLater], '2027-01', today)), [['Rent', '2027-01-03', false]]);
+  });
+});
+
+describe('one time buffer', () => {
+  const once = (nextDue, amountCents, id = nextDue) => bill({ id, cadence: 'once', nextDue, amountCents });
+
+  it('averages the last 3 full calendar months and leaves the current month out', () => {
+    const bills = [once('2026-09-01', 30000), once('2026-10-15', 15000), once('2026-11-30', 15000), once('2026-12-02', 99900)];
+    assert.deepEqual(oneTimeBuffer(bills, '2026-12-06'), { cents: 20000, firstMonth: '2026-09', lastMonth: '2026-11' });
+  });
+
+  it('leaves out the day before the window and the first day of the current month', () => {
+    const bills = [once('2026-08-31', 50000), once('2026-12-01', 50000)];
+    assert.equal(oneTimeBuffer(bills, '2026-12-06').cents, 0);
+  });
+
+  it('spans the year boundary', () => {
+    const bills = [once('2026-12-31', 9000), once('2027-01-01', 6000), once('2027-02-28', 3000), once('2026-11-30', 70000)];
+    assert.deepEqual(oneTimeBuffer(bills, '2027-03-05'), { cents: 6000, firstMonth: '2026-12', lastMonth: '2027-02' });
+  });
+
+  it('is 0 when there are no one time expenses, and repeating bills are not counted', () => {
+    assert.equal(oneTimeBuffer([], '2026-12-06').cents, 0);
+    assert.equal(oneTimeBuffer([bill({ nextDue: '2026-10-10' })], '2026-12-06').cents, 0);
+  });
+
+  it('adds several expenses in the same month and rounds half up to whole cents', () => {
+    assert.equal(oneTimeBuffer([once('2026-10-01', 1000, 'a'), once('2026-10-02', 501, 'b')], '2026-12-06').cents, 500);
+    assert.equal(oneTimeBuffer([once('2026-10-01', 1001)], '2026-12-06').cents, 334);
+    assert.equal(oneTimeBuffer([once('2026-10-01', 1000)], '2026-12-06').cents, 333);
+    assert.equal(oneTimeBuffer([once('2026-10-01', 1)], '2026-12-06').cents, 0);
+    assert.equal(oneTimeBuffer([once('2026-10-01', 2)], '2026-12-06').cents, 1);
+  });
+
+  it('counts a paid one time expense as money spent', () => {
+    const paid = { ...once('2026-10-10', 3000), paidThrough: '2026-10-10' };
+    assert.equal(oneTimeBuffer([paid], '2026-12-06').cents, 1000);
   });
 });

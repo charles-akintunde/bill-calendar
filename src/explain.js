@@ -1,6 +1,6 @@
-import { CADENCES, isNonMonthly, monthlyEquivalent, nonMonthlySetAside } from './schedule.js';
+import { CADENCES, isNonMonthly, isOnce, monthlyEquivalent, nonMonthlySetAside, oneTimeBuffer } from './schedule.js';
 import { formatBillAmount, formatCents, formatEstimate, isEstimate } from './money.js';
-import { element, formatDay, plural } from './format.js';
+import { element, formatDay, formatMonthName, plural } from './format.js';
 
 const MAX_PAYMENTS_SHOWN = 8;
 
@@ -41,7 +41,7 @@ function nextDueContent({ summary, todayIso }) {
 
 function totalDueContent({ summary, todayIso, rangeDays }) {
   const title = `Due in the next ${rangeDays} days`;
-  const nodes = [paragraph(`Every payment from today through ${formatDay(summary.windowEnd, todayIso)}, added up.`)];
+  const nodes = [paragraph(`Every payment in the ${rangeDays} days from today (${formatDay(todayIso, todayIso)}) through ${formatDay(summary.windowEnd, todayIso)}, added up.`)];
   if (summary.upcoming.length === 0) {
     nodes.push(paragraph(`Nothing is due in the next ${rangeDays} days.`));
     return { title, nodes };
@@ -65,7 +65,7 @@ function totalDueContent({ summary, todayIso, rangeDays }) {
   return { title, nodes };
 }
 
-function setAsideContent({ bills, summary }) {
+function setAsideContent({ bills, summary, todayIso }) {
   const title = 'Save each month for big bills';
   const nodes = [];
   if (bills.length === 0) {
@@ -93,7 +93,15 @@ function setAsideContent({ bills, summary }) {
   if (bills.some((bill) => CADENCES[bill.cadence].stepDays)) {
     nodes.push(paragraph('Weekly and every 2 weeks bills are not counted in that total, but they are in the figure below.'));
   }
-  nodes.push(paragraph(`All bills including monthly ones: ${formatEstimate(summary.setAsideCents, bills.some(isEstimate))} a month.`));
+  const buffer = oneTimeBuffer(bills, todayIso);
+  if (buffer.cents > 0) {
+    nodes.push(
+      paragraph(
+        `One time expenses averaged ${formatCents(buffer.cents)} a month over the last 3 months (${formatMonthName(buffer.firstMonth)} to ${formatMonthName(buffer.lastMonth)}). Keeping about that much as a buffer helps with the next surprise.`,
+      ),
+    );
+  }
+  nodes.push(paragraph(`All bills including monthly ones: ${formatEstimate(summary.setAsideCents, bills.filter((bill) => !isOnce(bill)).some(isEstimate))} a month.`));
   return { title, nodes };
 }
 

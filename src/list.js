@@ -1,4 +1,4 @@
-import { CADENCES, compareByDateThenName, daysBetween, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize, weekGroup } from './schedule.js';
+import { CADENCES, compareByDateThenName, daysBetween, isNonMonthly, isOnce, monthlyEquivalent, nextDue, nonMonthlySetAside, oneTimeBuffer, summarize, weekGroup } from './schedule.js';
 import { formatBillAmount, formatCents, formatEstimate, isEstimate } from './money.js';
 import { element, formatDay, paidButton, plural, relativeDay } from './format.js';
 import { applyBillColor } from './bill-color.js';
@@ -33,7 +33,7 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
   } else {
     nextDate.textContent = 'Nothing yet';
     delete nextDate.dataset.date;
-    nextDetail.textContent = 'Add a bill to see what is due next.';
+    nextDetail.textContent = bills.length ? 'Nothing is coming up.' : 'Add a bill to see what is due next.';
   }
 
   byTestId('total-due-label').textContent = `Due in the next ${rangeDays} days`;
@@ -54,7 +54,11 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
       : 'All your bills come monthly or more often.';
   const allBills = byTestId('set-aside-large');
   allBills.hidden = bills.length === 0;
-  allBills.textContent = `All bills: ${formatEstimate(summary.setAsideCents, bills.some(isEstimate))} a month`;
+  allBills.textContent = `All bills: ${formatEstimate(summary.setAsideCents, bills.filter((bill) => !isOnce(bill)).some(isEstimate))} a month`;
+  const buffer = oneTimeBuffer(bills, todayIso);
+  const bufferLine = byTestId('set-aside-buffer');
+  bufferLine.hidden = buffer.cents === 0;
+  bufferLine.textContent = `Plus about ${formatCents(buffer.cents)} a month buffer for one time costs`;
 
   return summary;
 }
@@ -95,48 +99,63 @@ export function renderUpcoming({ doc, summary, todayIso, rangeDays }) {
   }
 }
 
+function buildBillRow(bill, date, todayIso, { past = false } = {}) {
+  const item = element('li', 'bill');
+  item.dataset.id = bill.id;
+  applyBillColor(item, bill);
+
+  const name = nameSpan('bill-name', bill.name);
+
+  const amount = element('span', 'money bill-amount', formatBillAmount(bill));
+  amount.dataset.testid = 'bill-amount';
+
+  const meta = element('div', 'bill-meta');
+  const when = element('span', 'bill-next', isOnce(bill) ? formatDay(date, todayIso, { withYear: past }) : `Next ${formatDay(date, todayIso)}`);
+  when.dataset.date = date;
+  meta.append(element('span', 'bill-cadence', CADENCES[bill.cadence].label), when);
+
+  let share = null;
+  if (bill.cadence !== 'monthly' && !isOnce(bill)) {
+    share = element('span', 'bill-share');
+    const shareText = formatEstimate(monthlyEquivalent(bill), isEstimate(bill));
+    share.title = `${formatBillAmount(bill)} ${CADENCES[bill.cadence].formula} = ${shareText}`;
+    const shareAmount = element('span', 'money', shareText);
+    shareAmount.dataset.testid = 'monthly-share';
+    share.append(shareAmount, ' a month');
+  }
+
+  const actions = element('div', 'bill-actions');
+  const edit = element('button', 'btn btn-ghost btn-small', 'Edit');
+  edit.type = 'button';
+  edit.setAttribute('aria-label', `Edit ${bill.name}`);
+  edit.dataset.action = 'edit';
+  const remove = element('button', 'btn btn-ghost btn-ghost-danger btn-small', 'Delete');
+  remove.type = 'button';
+  remove.setAttribute('aria-label', `Delete ${bill.name}`);
+  remove.dataset.action = 'delete';
+  actions.append(edit, remove);
+
+  item.append(name, amount, meta, ...(share ? [share] : []), actions);
+  return item;
+}
+
 export function renderBillRows({ doc, bills, todayIso }) {
   const list = doc.getElementById('bills-list');
   list.replaceChildren();
-  const sorted = bills.map((bill) => ({ bill, date: nextDue(bill, todayIso) })).sort(compareByDateThenName);
+  const isPastOnce = (bill) => isOnce(bill) && bill.nextDue < todayIso;
+  const current = bills
+    .filter((bill) => !isPastOnce(bill))
+    .map((bill) => ({ bill, date: isOnce(bill) ? bill.nextDue : nextDue(bill, todayIso) }))
+    .sort(compareByDateThenName);
+  for (const { bill, date } of current) list.append(buildBillRow(bill, date, todayIso));
 
-  for (const { bill, date } of sorted) {
-    const item = element('li', 'bill');
-    item.dataset.id = bill.id;
-    applyBillColor(item, bill);
-
-    const name = nameSpan('bill-name', bill.name);
-
-    const amount = element('span', 'money bill-amount', formatBillAmount(bill));
-    amount.dataset.testid = 'bill-amount';
-
-    const next = element('span', 'bill-next', `Next ${formatDay(date, todayIso)}`);
-    next.dataset.date = date;
-    const meta = element('div', 'bill-meta');
-    meta.append(element('span', 'bill-cadence', CADENCES[bill.cadence].label), next);
-
-    let share = null;
-    if (bill.cadence !== 'monthly') {
-      share = element('span', 'bill-share');
-      const shareText = formatEstimate(monthlyEquivalent(bill), isEstimate(bill));
-      share.title = `${formatBillAmount(bill)} ${CADENCES[bill.cadence].formula} = ${shareText}`;
-      const shareAmount = element('span', 'money', shareText);
-      shareAmount.dataset.testid = 'monthly-share';
-      share.append(shareAmount, ' a month');
-    }
-
-    const actions = element('div', 'bill-actions');
-    const edit = element('button', 'btn btn-ghost btn-small', 'Edit');
-    edit.type = 'button';
-    edit.setAttribute('aria-label', `Edit ${bill.name}`);
-    edit.dataset.action = 'edit';
-    const remove = element('button', 'btn btn-ghost btn-ghost-danger btn-small', 'Delete');
-    remove.type = 'button';
-    remove.setAttribute('aria-label', `Delete ${bill.name}`);
-    remove.dataset.action = 'delete';
-    actions.append(edit, remove);
-
-    item.append(name, amount, meta, ...(share ? [share] : []), actions);
-    list.append(item);
-  }
+  const pastList = doc.getElementById('past-once-list');
+  pastList.replaceChildren();
+  const past = bills
+    .filter(isPastOnce)
+    .map((bill) => ({ bill, date: bill.nextDue }))
+    .sort((a, b) => compareByDateThenName(b, a));
+  for (const { bill, date } of past) pastList.append(buildBillRow(bill, date, todayIso, { past: true }));
+  doc.getElementById('past-once').hidden = past.length === 0;
+  doc.getElementById('past-once-summary').textContent = `Past one time expenses (${past.length})`;
 }

@@ -14,10 +14,10 @@ import { STORAGE_KEY, createMemoryStorage, createStore } from '../src/store.js';
 const bill = (overrides) => ({ id: 'b1', name: 'Bill', amountCents: 6410, cadence: 'every2months', nextDue: '2026-01-31', ...overrides });
 
 describe('every 2 months and every 6 months', () => {
-  it('C1 the select labels read "Every 2 months" and "Every 6 months", in order from weekly to yearly', () => {
+  it('C1 the select labels read "Every 2 months" and "Every 6 months", in order from weekly to yearly, then One time', () => {
     assert.deepEqual(
       Object.values(CADENCES).map((cadence) => cadence.label),
-      ['Weekly', 'Every 2 weeks', 'Monthly', 'Every 2 months', 'Quarterly', 'Every 6 months', 'Yearly'],
+      ['Weekly', 'Every 2 weeks', 'Monthly', 'Every 2 months', 'Quarterly', 'Every 6 months', 'Yearly', 'One time'],
     );
   });
 

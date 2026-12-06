@@ -9,7 +9,7 @@ export const MAX_IMPORT_ROWS = 500;
 const BOM = '﻿';
 const NEEDS_GUARD = /^'?[=+\-@\t\r]/;
 const IS_GUARDED = /^'(?='?[=+\-@\t\r])/;
-const CADENCE_HELP = 'Use Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months or Yearly.';
+const CADENCE_HELP = 'Use Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months, Yearly or One time.';
 
 const CADENCE_ALIASES = {
   weekly: 'weekly',
@@ -38,6 +38,9 @@ const CADENCE_ALIASES = {
   annually: 'yearly',
   'every year': 'yearly',
   'every 12 months': 'yearly',
+  'one time': 'once',
+  once: 'once',
+  'one off': 'once',
 };
 
 const HEADER_ALIASES = {

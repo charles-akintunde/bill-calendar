@@ -9,9 +9,15 @@ export const CADENCES = {
   quarterly: { label: 'Quarterly', stepMonths: 3, perYear: 4, formula: '/ 3' },
   every6months: { label: 'Every 6 months', stepMonths: 6, perYear: 2, formula: '/ 6' },
   yearly: { label: 'Yearly', stepMonths: 12, perYear: 1, formula: '/ 12' },
+  once: { label: 'One time', perYear: 0, formula: '', once: true },
 };
 
+export function isOnce(bill) {
+  return CADENCES[bill.cadence].once === true;
+}
+
 export function isNonMonthly(bill) {
+  if (isOnce(bill)) return false;
   return (CADENCES[bill.cadence].stepMonths ?? 0) > 1;
 }
 
@@ -76,20 +82,34 @@ function dateAt(bill, index) {
     : addMonths(bill.nextDue, index * cadence.stepMonths);
 }
 
+function indexNear(bill, fromIso) {
+  const cadence = CADENCES[bill.cadence];
+  if (cadence.stepDays) return Math.floor(daysBetween(bill.nextDue, fromIso) / cadence.stepDays);
+  const anchor = parseDate(bill.nextDue);
+  const from = parseDate(fromIso);
+  const months = (from.year - anchor.year) * 12 + (from.month - anchor.month);
+  return Math.floor(months / cadence.stepMonths) - 1;
+}
+
 function indexOnOrAfter(bill, fromIso) {
   if (bill.nextDue >= fromIso) return 0;
-  const cadence = CADENCES[bill.cadence];
-  let index;
-  if (cadence.stepDays) {
-    index = Math.floor(daysBetween(bill.nextDue, fromIso) / cadence.stepDays);
-  } else {
-    const anchor = parseDate(bill.nextDue);
-    const from = parseDate(fromIso);
-    const months = (from.year - anchor.year) * 12 + (from.month - anchor.month);
-    index = Math.max(0, Math.floor(months / cadence.stepMonths) - 1);
-  }
+  let index = Math.max(0, indexNear(bill, fromIso));
   while (dateAt(bill, index) < fromIso) index += 1;
   return index;
+}
+
+function isPaidOnce(bill) {
+  return isValidDate(bill.paidThrough) && bill.paidThrough >= bill.nextDue;
+}
+
+export function scheduledDates(bill, fromIso, toIso) {
+  if (isOnce(bill)) return [];
+  const dates = [];
+  for (let index = indexNear(bill, fromIso); ; index += 1) {
+    const date = dateAt(bill, index);
+    if (date > toIso) return dates;
+    if (date >= fromIso) dates.push(date);
+  }
 }
 
 function firstIndexOnOrAfter(bill, fromIso) {
@@ -98,6 +118,9 @@ function firstIndexOnOrAfter(bill, fromIso) {
 }
 
 export function occurrences(bill, fromIso, toIso) {
+  if (isOnce(bill)) {
+    return bill.nextDue >= fromIso && bill.nextDue <= toIso && !isPaidOnce(bill) ? [bill.nextDue] : [];
+  }
   const dates = [];
   for (let index = firstIndexOnOrAfter(bill, fromIso); ; index += 1) {
     const date = dateAt(bill, index);
@@ -107,10 +130,12 @@ export function occurrences(bill, fromIso, toIso) {
 }
 
 export function nextDue(bill, todayIso) {
+  if (isOnce(bill)) return bill.nextDue >= todayIso && !isPaidOnce(bill) ? bill.nextDue : null;
   return dateAt(bill, firstIndexOnOrAfter(bill, todayIso));
 }
 
 export function monthlyEquivalent(bill) {
+  if (isOnce(bill)) return 0;
   const perYear = CADENCES[bill.cadence].perYear;
   return Math.floor((2 * bill.amountCents * perYear + 12) / 24);
 }
@@ -121,7 +146,7 @@ export function nonMonthlySetAside(bills) {
 }
 
 export function monthlyShares(bills) {
-  const entries = bills.map((bill) => ({ bill, monthlyCents: monthlyEquivalent(bill) }));
+  const entries = bills.filter((bill) => !isOnce(bill)).map((bill) => ({ bill, monthlyCents: monthlyEquivalent(bill) }));
   const totalCents = entries.reduce((sum, entry) => sum + entry.monthlyCents, 0);
   return entries
     .map((entry) => ({ ...entry, percent: totalCents === 0 ? 0 : (entry.monthlyCents * 100) / totalCents }))
@@ -156,8 +181,11 @@ export function summarize(bills, todayIso, windowDays = WINDOW_DAYS) {
     .flatMap((bill) => occurrences(bill, todayIso, end).map((date) => ({ bill, date })))
     .sort(compareByDateThenName);
 
-  const nextEach = bills.map((bill) => ({ bill, date: nextDue(bill, todayIso) })).sort(compareByDateThenName);
-  const next = nextEach.length
+  const nextEach = bills
+    .map((bill) => ({ bill, date: nextDue(bill, todayIso) }))
+    .filter((entry) => entry.date !== null)
+    .sort(compareByDateThenName);
+  const next = nextEach.length > 0
     ? {
         date: nextEach[0].date,
         bills: nextEach.filter((entry) => entry.date === nextEach[0].date).map((entry) => entry.bill),
@@ -203,10 +231,28 @@ export function monthOccurrences(bills, monthKey) {
     .sort(compareByDateThenName);
 }
 
-export function monthTotals(bills, startKey, count = 12) {
+export function monthEntries(bills, monthKey, todayIso) {
+  const { first, last } = monthBounds(monthKey);
+  const pastEnd = addDays(todayIso, -1);
+  const entries = [];
+  for (const bill of bills) {
+    if (isOnce(bill)) {
+      const inMonth = bill.nextDue >= first && bill.nextDue <= last;
+      if (inMonth && (bill.nextDue < todayIso || !isPaidOnce(bill))) entries.push({ bill, date: bill.nextDue });
+      continue;
+    }
+    const pastLast = last < pastEnd ? last : pastEnd;
+    for (const date of scheduledDates(bill, first, pastLast)) entries.push({ bill, date, scheduled: true });
+    const upcomingFirst = first > todayIso ? first : todayIso;
+    for (const date of occurrences(bill, upcomingFirst, last)) entries.push({ bill, date });
+  }
+  return entries.sort(compareByDateThenName);
+}
+
+export function monthTotals(bills, startKey, count = 12, todayIso = null) {
   return Array.from({ length: count }, (_, index) => {
     const month = addMonthsToKey(startKey, index);
-    const entries = monthOccurrences(bills, month);
+    const entries = todayIso === null ? monthOccurrences(bills, month) : monthEntries(bills, month, todayIso);
     return {
       month,
       payments: entries.length,
@@ -231,6 +277,7 @@ export function peakMonths(totals) {
 }
 
 export function editableDueDate(bill, todayIso) {
+  if (isOnce(bill)) return { value: bill.nextDue, hint: null };
   const index = firstIndexOnOrAfter(bill, todayIso);
   const next = dateAt(bill, index);
   const anchorDay = parseDate(bill.nextDue).day;
@@ -241,7 +288,24 @@ export function editableDueDate(bill, todayIso) {
 }
 
 export function lastDueOnOrBefore(bill, todayIso) {
+  if (isOnce(bill)) return bill.nextDue;
   if (bill.nextDue > todayIso) return bill.nextDue;
   const index = indexOnOrAfter(bill, todayIso);
   return dateAt(bill, dateAt(bill, index) === todayIso ? index : index - 1);
+}
+
+const BUFFER_MONTHS = 3;
+
+export function oneTimeBuffer(bills, todayIso) {
+  const currentMonth = monthKeyOf(todayIso);
+  const firstMonth = addMonthsToKey(currentMonth, -BUFFER_MONTHS);
+  const lastMonth = addMonthsToKey(currentMonth, -1);
+  const totalCents = bills
+    .filter((bill) => isOnce(bill) && monthKeyOf(bill.nextDue) >= firstMonth && monthKeyOf(bill.nextDue) <= lastMonth)
+    .reduce((sum, bill) => sum + bill.amountCents, 0);
+  return {
+    cents: Math.floor((2 * totalCents + BUFFER_MONTHS) / (2 * BUFFER_MONTHS)),
+    firstMonth,
+    lastMonth,
+  };
 }

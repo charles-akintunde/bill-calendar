@@ -1,4 +1,4 @@
-import { CADENCES, lastDueOnOrBefore } from './schedule.js';
+import { CADENCES, isOnce, lastDueOnOrBefore } from './schedule.js';
 import { formatBillAmount } from './money.js';
 
 export const ICS_FILE_NAME = 'bill-calendar.ics';
@@ -86,7 +86,7 @@ function eventLines(bill, { stamp, todayIso, reminderDays }) {
     `UID:${escapeText(bill.id)}@bill-calendar`,
     `DTSTAMP:${stamp}`,
     `DTSTART;VALUE=DATE:${icsDate(lastDueOnOrBefore(bill, todayIso))}`,
-    `RRULE:${recurrenceRule(bill)}`,
+    ...(isOnce(bill) ? [] : [`RRULE:${recurrenceRule(bill)}`]),
     `SUMMARY:${escapeText(summary)}`,
     `DESCRIPTION:${escapeText(`${CADENCES[bill.cadence].label} bill`)}`,
     'TRANSP:TRANSPARENT',

@@ -98,7 +98,7 @@ test.describe('the three summary cards explain themselves', () => {
     await button30.click();
     const panel = page.getByRole('dialog');
 
-    await expect(panel).toContainText('Every payment from today through Wed, Dec 30, added up.');
+    await expect(panel).toContainText('Every payment in the 30 days from today (Tue, Dec 1) through Wed, Dec 30, added up.');
     await expect(panel.locator('.explain-payment')).toHaveCount(7);
     await expect(panel.locator('.explain-payment').first()).toHaveText('Thu, Dec 3Gym$25.00');
     await expect(panel.locator('.explain-more')).toHaveCount(0);

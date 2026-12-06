@@ -1804,12 +1804,20 @@ dialog p {
 }
 
 .check-field {
+  grid-column: 1 / -1;
+  order: 1;
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-top: 0.75rem;
+  margin-top: 0;
   font-size: 0.9375rem;
   cursor: pointer;
+}
+
+@media (max-width: 62rem) {
+  .check-field {
+    order: 0;
+  }
 }
 
 .check-field input {
@@ -2193,5 +2201,75 @@ dialog p {
   .explain-payment .explain-date {
     grid-column: 1 / -1;
     font-size: 0.8125rem;
+  }
+}
+
+.chip-scheduled {
+  background: transparent;
+  border: 1px dashed var(--bill);
+  border-left-width: 3px;
+  color: var(--muted);
+}
+
+.scheduled-tag {
+  flex: none;
+  margin-left: auto;
+  padding: 0 0.5rem;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.day-detail-actions {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+}
+
+.day-detail-record .money {
+  margin-left: auto;
+}
+
+.month-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.month-split[hidden] {
+  display: none;
+}
+
+.past-once {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.past-once summary {
+  display: inline-block;
+  padding: 0.25rem 0;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.past-once .bills-list {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+  .day-detail-record {
+    flex-wrap: wrap;
+  }
+
+  .day-detail-record .day-detail-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
   }
 }

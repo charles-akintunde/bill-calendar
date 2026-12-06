@@ -25,6 +25,7 @@ import { renderShare } from './share-view.js';
 
 const FIELDS = ['name', 'amount', 'nextDue'];
 const MONTHS_AHEAD = 12;
+const MONTHS_BACK = 12;
 const MIDNIGHT_CHECK_MS = 60_000;
 const TABS = ['list', 'calendar', 'year', 'pay'];
 
@@ -82,6 +83,17 @@ export function mountApp(doc, { store, today }) {
     inputs.cadence.append(option);
   }
   inputs.cadence.value = 'monthly';
+  const dueLabel = byId('nextDue-label');
+  const formNote = byId('form-note');
+  const dueLabelText = dueLabel.textContent;
+  const formNoteText = formNote.textContent;
+  const ONCE_NOTE = 'For a one time expense. A past date is kept, so you can record something that already happened.';
+
+  function syncCadenceText() {
+    const once = inputs.cadence.value === 'once';
+    dueLabel.textContent = once ? 'Date' : dueLabelText;
+    formNote.textContent = once ? ONCE_NOTE : formNoteText;
+  }
 
   const payCadence = byId('pay-cadence');
   const payNext = byId('pay-next');
@@ -179,15 +191,15 @@ export function mountApp(doc, { store, today }) {
   function renderCalendar(todayIso) {
     const bills = state.bills();
     const currentMonth = monthKeyOf(todayIso);
-    const offset = Math.min(Math.max(monthsBetween(currentMonth, viewMonth), 0), MONTHS_AHEAD - 1);
+    const offset = Math.min(Math.max(monthsBetween(currentMonth, viewMonth), -MONTHS_BACK), MONTHS_AHEAD - 1);
     viewMonth = addMonthsToKey(currentMonth, offset);
     if (selectedDate && monthKeyOf(selectedDate) !== viewMonth) selectedDate = null;
 
     setText(byId('cal-title'), formatMonth(viewMonth));
     const previous = byId('cal-prev');
-    previous.disabled = offset === 0;
-    if (offset === 0) {
-      previous.title = "Past months aren't shown";
+    previous.disabled = offset === -MONTHS_BACK;
+    if (offset === -MONTHS_BACK) {
+      previous.title = 'Only the last 12 months are shown';
       previous.setAttribute('aria-describedby', 'cal-prev-note');
     } else {
       previous.removeAttribute('title');
@@ -199,12 +211,17 @@ export function mountApp(doc, { store, today }) {
     byId('month-total-label').textContent = `Total for ${formatMonth(viewMonth)}`;
     byTestId('month-total').textContent = formatEstimate(totals.totalCents, totals.hasEstimate);
     byTestId('month-count').textContent = `(${plural(totals.payments, 'payment')}${totals.hasEstimate ? ', includes estimates' : ''})`;
+    byId('cal-past-note').hidden = offset >= 0;
+    const split = byTestId('month-split');
+    split.hidden = offset >= 0 && !totals.hasOnce;
+    byTestId('month-scheduled').textContent = `Scheduled bills: ${totals.regularLabel}`;
+    byTestId('month-once').textContent = `One time: ${totals.onceLabel}`;
     renderDayDetail({ container: byId('day-detail'), bills, monthKey: viewMonth, date: selectedDate, todayIso });
   }
 
   function renderYearView(todayIso) {
-    const totals = monthTotals(state.bills(), monthKeyOf(todayIso), MONTHS_AHEAD);
-    renderYear({ list: byId('year-list'), summary: byId('year-summary'), bills: state.bills(), totals, peaks: peakMonths(totals) });
+    const totals = monthTotals(state.bills(), monthKeyOf(todayIso), MONTHS_AHEAD, todayIso);
+    renderYear({ list: byId('year-list'), summary: byId('year-summary'), bills: state.bills(), totals, peaks: peakMonths(totals), todayIso });
   }
 
   function renderPayView(todayIso) {
@@ -306,7 +323,7 @@ export function mountApp(doc, { store, today }) {
     if (!amount.ok) errors.amount = amount.error;
 
     const due = inputs.nextDue.value;
-    if (!due) errors.nextDue = 'Pick the next due date.';
+    if (!due) errors.nextDue = inputs.cadence.value === 'once' ? 'Pick the date.' : 'Pick the next due date.';
     else if (!isValidDate(due)) errors.nextDue = 'Enter a date between 1900 and 2200.';
 
     if (Object.keys(errors).length > 0) return { errors };
@@ -348,6 +365,7 @@ export function mountApp(doc, { store, today }) {
     inputs.name.value = bill.name;
     inputs.amount.value = (bill.amountCents / 100).toFixed(2);
     inputs.cadence.value = bill.cadence;
+    syncCadenceText();
     inputs.nextDue.value = due.value;
     variesInput.checked = bill.amountVaries === true;
     editStart = { due: due.value, cadence: bill.cadence };
@@ -480,7 +498,10 @@ export function mountApp(doc, { store, today }) {
     });
   }
   inputs.nextDue.addEventListener('input', hideDueHint);
-  inputs.cadence.addEventListener('change', hideDueHint);
+  inputs.cadence.addEventListener('change', () => {
+    hideDueHint();
+    syncCadenceText();
+  });
 
   addToggle.addEventListener('click', openAddForm);
 
@@ -495,17 +516,20 @@ export function mountApp(doc, { store, today }) {
     else if (!cancelButton.hidden) closeAddForm();
   });
 
-  byId('bills-list').addEventListener('click', (event) => {
+  function onBillAction(event) {
     const button = event.target.closest('button[data-action]');
     if (!button) return;
-    const id = button.closest('[data-id]').dataset.id;
+    const id = button.closest('[data-id]')?.dataset.id ?? button.dataset.billId;
     if (button.dataset.action === 'edit') {
       startEdit(id);
-    } else {
+    } else if (button.dataset.action === 'delete') {
       const bill = state.bills().find((candidate) => candidate.id === id);
       if (bill) askToDelete(bill, button);
     }
-  });
+  }
+  byId('bills-list').addEventListener('click', onBillAction);
+  byId('past-once-list').addEventListener('click', onBillAction);
+  byId('day-detail').addEventListener('click', onBillAction);
 
   for (const radio of doc.querySelectorAll('input[name="range"]')) {
     radio.addEventListener('change', () => {
@@ -577,8 +601,10 @@ export function mountApp(doc, { store, today }) {
   function markPaid(id) {
     const bill = state.bills().find((candidate) => candidate.id === id);
     if (!bill) return;
+    const due = nextDue(bill, today());
+    if (due === null) return;
     const previous = bill.paidThrough;
-    commit(setPaidThrough(id, nextDue(bill, today())));
+    commit(setPaidThrough(id, due));
     undoPaid = { id, previous };
     flashMessage = `Marked ${bill.name} paid.`;
     render();

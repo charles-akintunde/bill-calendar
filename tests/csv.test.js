@@ -175,6 +175,11 @@ describe('CSV reading', () => {
     ['annual', 'yearly'],
     ['Annually', 'yearly'],
     ['  YEARLY  ', 'yearly'],
+    ['One time', 'once'],
+    ['once', 'once'],
+    ['one-time', 'once'],
+    ['One off', 'once'],
+    ['one-off', 'once'],
   ];
   for (const [word, cadence] of cadenceWords) {
     it(`V4 "${word}" means ${cadence}`, () => {
@@ -187,6 +192,16 @@ describe('CSV reading', () => {
     for (const [key, { label }] of Object.entries(CADENCES)) {
       assert.equal(importOne(`Rent,10,${label},2026-12-03`).rows[0].bill.cadence, key);
     }
+  });
+
+  it('V4 a one time row keeps a past date and exports it unchanged', () => {
+    const result = importOne('Dentist,240,One time,2026-03-05');
+    assert.deepEqual(result.rows[0].bill, { name: 'Dentist', amountCents: 24000, cadence: 'once', nextDue: '2026-03-05' });
+    assert.match(toCsv([{ id: 'b', ...result.rows[0].bill }], TODAY), /\nDentist,240\.00,One time,2026-03-05,0\.00,\r\n/);
+  });
+
+  it('V4 the cadence help names One time', () => {
+    assert.match(importOne('Rent,10,fortnight-ish,2026-12-03').rejected[0].reason, /Yearly or One time\.$/);
   });
 
   it('V4 bimonthly is rejected with a reason because it is ambiguous', () => {

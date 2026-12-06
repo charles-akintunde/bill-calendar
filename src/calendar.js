@@ -1,4 +1,4 @@
-import { addDays, monthBounds, monthOccurrences, nextDue, weekdayOf } from './schedule.js';
+import { addDays, isOnce, monthBounds, monthEntries, nextDue, weekdayOf } from './schedule.js';
 import { formatBillAmount, formatEstimate, isEstimate } from './money.js';
 import { element, formatDay, formatMonth, paidButton, plural } from './format.js';
 import { applyBillColor } from './bill-color.js';
@@ -26,8 +26,8 @@ function groupByDate(entries) {
   return byDate;
 }
 
-function buildChip(bill) {
-  const chip = element('span', 'chip');
+function buildChip({ bill, scheduled }) {
+  const chip = element('span', scheduled ? 'chip chip-scheduled' : 'chip');
   applyBillColor(chip, bill);
   chip.append(Object.assign(element('span', 'chip-name', bill.name), { dir: 'auto' }), element('span', 'chip-amount', formatBillAmount(bill)));
   return chip;
@@ -62,7 +62,7 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
   if (sumCents(entries) >= HEAVY_DAY_CENTS) cell.classList.add('is-heavy');
 
   const chips = element('span', 'day-chips');
-  for (const { bill } of entries.slice(0, MAX_CHIPS)) chips.append(buildChip(bill));
+  for (const entry of entries.slice(0, MAX_CHIPS)) chips.append(buildChip(entry));
   if (entries.length > MAX_CHIPS) chips.append(element('span', 'chip-more', `+${entries.length - MAX_CHIPS} more`));
 
   button.append(number, element('span', 'day-count', String(entries.length)), chips);
@@ -72,7 +72,7 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
 
 export function renderMonthGrid({ body, bills, monthKey, todayIso, selectedDate }) {
   const { first, last } = monthBounds(monthKey);
-  const byDate = groupByDate(monthOccurrences(bills, monthKey));
+  const byDate = groupByDate(monthEntries(bills, monthKey, todayIso));
   const leading = weekdayOf(first);
   const dayCount = Number(last.slice(8));
   const cells = [];
@@ -92,16 +92,38 @@ export function renderMonthGrid({ body, bills, monthKey, todayIso, selectedDate 
   }
 
   const entries = [...byDate.values()].flat();
-  return { payments: entries.length, totalCents: sumCents(entries), hasEstimate: entries.some((entry) => isEstimate(entry.bill)) };
+  const once = entries.filter((entry) => isOnce(entry.bill));
+  const regular = entries.filter((entry) => !isOnce(entry.bill));
+  return {
+    payments: entries.length,
+    totalCents: sumCents(entries),
+    hasEstimate: entries.some((entry) => isEstimate(entry.bill)),
+    regularLabel: sumLabel(regular),
+    onceLabel: sumLabel(once),
+    hasOnce: once.length > 0,
+  };
 }
 
 function replaceIfChanged(container, fresh) {
   if (container.innerHTML !== fresh.innerHTML) container.replaceChildren(...fresh.childNodes);
 }
 
+function recordActions(bill) {
+  const actions = element('span', 'day-detail-actions');
+  for (const [action, label, extra] of [['edit', 'Edit', ''], ['delete', 'Delete', ' btn-ghost-danger']]) {
+    const button = element('button', `btn btn-ghost${extra} btn-small`, label);
+    button.type = 'button';
+    button.dataset.action = action;
+    button.dataset.billId = bill.id;
+    button.setAttribute('aria-label', `${label} ${bill.name}`);
+    actions.append(button);
+  }
+  return actions;
+}
+
 export function renderDayDetail({ container, bills, monthKey, date, todayIso }) {
   const fresh = container.ownerDocument.createElement('div');
-  const entries = date ? monthOccurrences(bills, monthKey).filter((entry) => entry.date === date) : [];
+  const entries = date ? monthEntries(bills, monthKey, todayIso).filter((entry) => entry.date === date) : [];
   if (entries.length === 0) {
     fresh.append(element('p', 'day-hint', 'Select a day with bills to see them here.'));
     replaceIfChanged(container, fresh);
@@ -111,11 +133,15 @@ export function renderDayDetail({ container, bills, monthKey, date, todayIso }) 
   const title = element('h3', 'day-detail-title', formatDay(date, todayIso, { withYear: true }));
   title.dataset.testid = 'day-detail-title';
   const list = element('ul', 'day-detail-list');
-  for (const { bill } of entries) {
-    const item = element('li');
+  for (const { bill, scheduled } of entries) {
+    const isRecord = isOnce(bill) && date < todayIso;
+    const item = element('li', isRecord ? 'day-detail-record' : '');
     applyBillColor(item, bill);
-    item.append(Object.assign(element('span', 'day-detail-name', bill.name), { dir: 'auto' }), element('span', 'money', formatBillAmount(bill)));
-    if (date === nextDue(bill, todayIso)) item.append(paidButton({ bill, date, todayIso }));
+    item.append(Object.assign(element('span', 'day-detail-name', bill.name), { dir: 'auto' }));
+    if (scheduled) item.append(element('span', 'scheduled-tag', 'Scheduled'));
+    item.append(element('span', 'money', formatBillAmount(bill)));
+    if (isRecord) item.append(recordActions(bill));
+    else if (!scheduled && date === nextDue(bill, todayIso)) item.append(paidButton({ bill, date, todayIso }));
     list.append(item);
   }
   const total = element('p', 'day-detail-total');
@@ -140,7 +166,7 @@ function billSegments(entries) {
     });
 }
 
-export function renderYear({ list, summary, bills, totals, peaks }) {
+export function renderYear({ list, summary, bills, totals, peaks, todayIso }) {
   const largest = Math.max(...totals.map((entry) => entry.totalCents));
   list.replaceChildren();
 
@@ -166,7 +192,7 @@ export function renderYear({ list, summary, bills, totals, peaks }) {
     const bar = element('span', 'year-bar');
     const fill = element('span', 'year-fill');
     fill.style.width = largest > 0 ? `${Math.round((entry.totalCents / largest) * 100)}%` : '0%';
-    fill.append(...billSegments(monthOccurrences(bills, entry.month)));
+    fill.append(...billSegments(monthEntries(bills, entry.month, todayIso)));
     bar.append(fill);
 
     button.append(label, bar, element('span', 'year-total money', formatEstimate(entry.totalCents, entry.hasEstimate)));

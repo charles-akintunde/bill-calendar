@@ -180,7 +180,7 @@ describe('repeat rules', () => {
   ];
   const MONTHS = 36;
 
-  for (const cadence of Object.keys(CADENCES)) {
+  for (const cadence of Object.keys(CADENCES).filter((key) => key !== 'once')) {
     it(`I2 ${cadence}: the exported rule gives the same dates as the app for ${MONTHS} months from every anchor`, () => {
       for (const nextDue of anchors) {
         const entry = bill({ cadence, nextDue });
@@ -202,6 +202,13 @@ describe('repeat rules', () => {
       }
     });
   }
+
+  it('I2 a one time expense is a single event on its own date with no repeat rule, even when the date is past', () => {
+    const lines = linesOf(buildIcs([bill({ cadence: 'once', nextDue: '2026-03-05' })], { now: NOW, todayIso: TODAY, reminderDays: null }));
+    assert.ok(lines.includes('DTSTART;VALUE=DATE:20260305'));
+    assert.equal(lines.some((line) => line.startsWith('RRULE')), false);
+    assert.ok(lines.includes('DESCRIPTION:One time bill'));
+  });
 
   it('I2 the rule would be wrong without the clamp: BYMONTHDAY=31 alone skips months the app keeps', () => {
     const entry = bill({ nextDue: '2026-01-31' });

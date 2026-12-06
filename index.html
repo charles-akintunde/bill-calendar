@@ -87,6 +87,7 @@
           <p class="card-value" data-testid="set-aside"></p>
           <p class="card-detail" data-testid="set-aside-detail"></p>
           <p class="card-subline" data-testid="set-aside-large" hidden></p>
+          <p class="card-subline" data-testid="set-aside-buffer" hidden></p>
         </article>
       </section>
 
@@ -122,21 +123,21 @@
               <select id="cadence" name="cadence"></select>
             </div>
             <div class="field field-due">
-              <label for="nextDue">Next due</label>
+              <label for="nextDue" id="nextDue-label">Next due</label>
               <input id="nextDue" name="nextDue" type="date" aria-describedby="nextDue-hint nextDue-error">
               <p class="field-hint" id="nextDue-hint" data-testid="next-due-hint" hidden></p>
               <p class="field-error" id="nextDue-error" hidden></p>
             </div>
+            <label class="check-field" for="amountVaries">
+              <input id="amountVaries" name="amountVaries" type="checkbox">
+              <span>Amount changes each time (enter a typical amount)</span>
+            </label>
             <div class="form-actions">
               <button type="submit" class="btn btn-primary" id="submit-button">Add bill</button>
               <button type="button" class="btn btn-quiet" id="cancel-edit" hidden>Cancel</button>
             </div>
           </div>
-          <label class="check-field" for="amountVaries">
-            <input id="amountVaries" name="amountVaries" type="checkbox">
-            <span>Amount changes each time (enter a typical amount)</span>
-          </label>
-          <p class="form-note">A date in the past is fine. It moves forward to the next one on its own.</p>
+          <p class="form-note" id="form-note">A date in the past is fine. It moves forward to the next one on its own.</p>
           </fieldset>
         </form>
         </div>
@@ -144,7 +145,7 @@
 
       <section class="panel empty" id="empty-state" aria-labelledby="empty-title" hidden>
         <h2 id="empty-title">No bills yet</h2>
-        <p>Add your first bill above, with its name, amount, how often it repeats and when it is next due, and your answers appear at the top. Already have a backup or a spreadsheet? Use Your data below.</p>
+        <p>Add your first bill above, with its name, amount, how often it repeats and when it is next due, and your answers appear at the top. Try the example bills to see who's eating your money. Already have a backup or a spreadsheet? Use Your data below.</p>
         <div class="empty-actions">
           <button type="button" class="btn btn-primary" id="empty-example">Try with example bills</button>
           <button type="button" class="btn btn-quiet" id="empty-import">Import from a spreadsheet</button>
@@ -178,6 +179,10 @@
             <section class="panel" aria-labelledby="bills-title">
               <h2 id="bills-title" tabindex="-1">Your bills</h2>
               <ul class="bills-list" id="bills-list" data-testid="bills-list"></ul>
+              <details class="past-once" id="past-once" data-testid="past-once" hidden>
+                <summary id="past-once-summary"></summary>
+                <ul class="bills-list" id="past-once-list" data-testid="past-once-list"></ul>
+              </details>
             </section>
           </div>
         </div>
@@ -186,10 +191,11 @@
           <section class="panel" aria-label="Month calendar">
             <div class="cal-nav">
               <button type="button" class="btn btn-quiet btn-icon" id="cal-prev" aria-label="Previous month">&lsaquo;</button>
-              <span class="visually-hidden" id="cal-prev-note">Past months aren't shown</span>
+              <span class="visually-hidden" id="cal-prev-note">Only the last 12 months are shown</span>
               <h2 class="cal-title" id="cal-title" data-testid="cal-title" tabindex="-1" aria-live="polite"></h2>
               <button type="button" class="btn btn-quiet btn-icon" id="cal-next" aria-label="Next month">&rsaquo;</button>
             </div>
+            <p class="year-note" id="cal-past-note" data-testid="cal-past-note" hidden>Regular bills are shown where their schedule puts them. This is not a record of what you paid.</p>
             <table class="cal" data-testid="cal-grid">
               <caption class="visually-hidden">Bills by day. Days with bills are buttons.</caption>
               <thead>
@@ -209,6 +215,7 @@
               <span class="month-total-label" id="month-total-label">Total for the month</span>
               <span class="month-total-figure"><strong class="money" data-testid="month-total"></strong> <span class="month-total-count" data-testid="month-count"></span></span>
             </p>
+            <p class="month-split" data-testid="month-split" hidden><span data-testid="month-scheduled"></span><span data-testid="month-once"></span></p>
             <div class="day-detail" id="day-detail" data-testid="day-detail" aria-live="polite"></div>
           </section>
         </div>
@@ -286,7 +293,7 @@
                   <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
                 </li>
                 <li>
-                  <p>Fill in one row per bill. For How often, write Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months or Yearly. Save it as CSV.</p>
+                  <p>Fill in one row per bill. For How often, write Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months, Yearly or One time. Save it as CSV.</p>
                 </li>
                 <li>
                   <p>Choose Import CSV. You see every row before anything is added.</p>

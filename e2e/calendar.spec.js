@@ -89,23 +89,27 @@ test.describe('month calendar', () => {
     await expect(page.locator('.day-detail-total')).toContainText('$6.00');
   });
 
-  test('C2 D2 previous and next move the month, forward to the last month of the 12 month view, and never before the current month', async ({ page }) => {
+  test('C2 D2 previous and next move the month, forward to the last month of the 12 month view, and back to 12 months before the current one', async ({ page }) => {
     await openApp(page, { seed: S14_BILLS_AND_GYM });
     await openCalendar(page);
     const previous = page.getByRole('button', { name: 'Previous month' });
     const next = page.getByRole('button', { name: 'Next month' });
 
-    await expect(previous).toBeDisabled();
+    await expect(previous).toBeEnabled();
     await next.click();
     await expect(title(page)).toHaveText('January 2027');
-    await expect(previous).toBeEnabled();
     await previous.click();
     await expect(title(page)).toHaveText('December 2026');
-    await expect(previous).toBeDisabled();
 
     for (let step = 0; step < 11; step += 1) await next.click();
     await expect(title(page)).toHaveText('November 2027');
     await expect(next).toBeDisabled();
+
+    for (let step = 0; step < 23; step += 1) await previous.click();
+    await expect(title(page)).toHaveText('December 2025');
+    await expect(previous).toBeDisabled();
+    await next.click();
+    await expect(previous).toBeEnabled();
   });
 
   test('C3 the month total equals the sum of that month occurrences', async ({ page }) => {

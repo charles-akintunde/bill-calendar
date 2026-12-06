@@ -145,7 +145,7 @@ test.describe('more ways to pay', () => {
   test('C1 how often offers every 2 months and every 6 months, and the formula follows', async ({ page }) => {
     await openApp(page);
     const options = await page.getByLabel('How often', { exact: true }).locator('option').allTextContents();
-    expect(options).toEqual(['Weekly', 'Every 2 weeks', 'Monthly', 'Every 2 months', 'Quarterly', 'Every 6 months', 'Yearly']);
+    expect(options).toEqual(['Weekly', 'Every 2 weeks', 'Monthly', 'Every 2 months', 'Quarterly', 'Every 6 months', 'Yearly', 'One time']);
 
     await addBill(page, { name: 'Hydro', amount: '64.10', cadence: 'Every 2 months', nextDue: '2026-12-12' });
     await addBill(page, { name: 'Car insurance', amount: '1890', cadence: 'Every 6 months', nextDue: '2027-03-15' });
@@ -219,14 +219,18 @@ test.describe('more ways to pay', () => {
 });
 
 test.describe('calendar navigation hints', () => {
-  test('C5 the disabled Previous button explains that past months are not shown', async ({ page }) => {
+  test('C5 the disabled Previous button explains that only the last 12 months are shown', async ({ page }) => {
     await openApp(page, { seed: makeBills({ name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' }) });
     await page.getByRole('tab', { name: 'Calendar' }).click();
     const previous = page.getByRole('button', { name: 'Previous month' });
 
+    await expect(previous).toBeEnabled();
+    await expect(previous).not.toHaveAttribute('title');
+    for (let step = 0; step < 12; step += 1) await previous.click();
+
     await expect(previous).toBeDisabled();
-    await expect(previous).toHaveAttribute('title', "Past months aren't shown");
-    await expect(previous).toHaveAccessibleDescription("Past months aren't shown");
+    await expect(previous).toHaveAttribute('title', 'Only the last 12 months are shown');
+    await expect(previous).toHaveAccessibleDescription('Only the last 12 months are shown');
 
     await page.getByRole('button', { name: 'Next month' }).click();
     await expect(previous).toBeEnabled();

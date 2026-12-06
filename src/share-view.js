@@ -1,4 +1,4 @@
-import { monthlyShares } from './schedule.js';
+import { isOnce, monthlyShares } from './schedule.js';
 import { formatEstimate, isEstimate } from './money.js';
 import { element, formatPercent, plural } from './format.js';
 import { applyBillColor } from './bill-color.js';
@@ -7,17 +7,17 @@ export const TOP_COUNT = 5;
 
 export function renderShare({ doc, bills, expanded }) {
   const panel = doc.getElementById('share-panel');
-  panel.hidden = bills.length === 0;
+  const shares = monthlyShares(bills);
+  panel.hidden = shares.length === 0;
   const list = doc.getElementById('share-list');
   list.replaceChildren();
   const toggle = doc.getElementById('share-toggle');
   const total = doc.querySelector('[data-testid="share-total"]');
-  if (bills.length === 0) {
+  if (shares.length === 0) {
     toggle.hidden = true;
     return;
   }
 
-  const shares = monthlyShares(bills);
   const collapsible = shares.length > TOP_COUNT;
   for (const { bill, monthlyCents, percent } of collapsible && !expanded ? shares.slice(0, TOP_COUNT) : shares) {
     const item = element('li', 'share-item');
@@ -40,5 +40,5 @@ export function renderShare({ doc, bills, expanded }) {
   toggle.setAttribute('aria-expanded', String(expanded));
   toggle.textContent = expanded ? `Show top ${TOP_COUNT} only` : `Show all ${plural(shares.length, 'bill')}`;
   const everything = shares.reduce((sum, entry) => sum + entry.monthlyCents, 0);
-  total.textContent = `All ${plural(shares.length, 'bill')}: ${formatEstimate(everything, bills.some(isEstimate))} a month`;
+  total.textContent = `All ${plural(shares.length, 'bill')}: ${formatEstimate(everything, bills.filter((bill) => !isOnce(bill)).some(isEstimate))} a month`;
 }

@@ -18,6 +18,12 @@ const dayWithoutYear = new Intl.DateTimeFormat('en-CA', {
 const longMonth = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const shortMonth = new Intl.DateTimeFormat('en-CA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+const monthName = new Intl.DateTimeFormat('en-CA', { month: 'short', timeZone: 'UTC' });
+
+export function formatMonthName(monthKey) {
+  return monthName.format(toUtcDate(`${monthKey}-01`)).replace('.', '');
+}
+
 export function plural(count, word) {
   return `${count} ${word}${count === 1 ? '' : 's'}`;
 }

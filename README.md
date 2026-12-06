@@ -37,8 +37,8 @@ First time only: `npx playwright install chromium`.
 ## Your data
 
 - Download backup saves a JSON file. Restore asks whether to replace everything or add only bills you do not have yet.
-- Export CSV and Import CSV use the columns Name, Amount, How often, Next due, Monthly share (ignored on import) and Amount varies (optional; yes, y, true or 1 in any case means the amount changes each time, anything else or a missing column means it does not). Dates are YYYY-MM-DD or M/D/YYYY when the month is clear; 03/04/2027 is rejected as ambiguous. Nothing is saved until you confirm the preview.
-- Add to my calendar downloads an .ics file. Bills on the 31st use BYMONTHDAY=-1 and the 29th and 30th use BYSETPOS=-1, so short months keep the clamp. Reminders go off at 9 in the morning.
+- Export CSV and Import CSV use the columns Name, Amount, How often (Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months, Yearly or One time; once, one-time and one off also work), Next due, Monthly share (ignored on import) and Amount varies (optional; yes, y, true or 1 in any case means the amount changes each time, anything else or a missing column means it does not). Dates are YYYY-MM-DD or M/D/YYYY when the month is clear; 03/04/2027 is rejected as ambiguous. Nothing is saved until you confirm the preview.
+- Add to my calendar downloads an .ics file. Bills on the 31st use BYMONTHDAY=-1 and the 29th and 30th use BYSETPOS=-1, so short months keep the clamp. Reminders go off at 9 in the morning. A one time expense is a single event on its date, with no repeat rule.
 - Nothing is uploaded. Files are made and read in the browser.
 
 ## Newer features
@@ -46,6 +46,9 @@ First time only: `npx playwright install chromium`.
 - Paid: the first coming up date of each bill has a Paid button (also in the calendar day detail). It stores an optional `paidThrough` date on the bill and leaves `nextDue` alone, so a bill on the 31st keeps its 31st. Undo restores the previous value; only the latest payment can be undone.
 - Amount changes each time: an optional `amountVaries: true` on a bill. Amounts show as "about $X" and totals that include one say so.
 - Pay periods: the pay schedule is saved in the preferences (`bill-calendar:prefs:v1`) as `payday: { cadence, nextPayday }`. A period runs from a payday to the day before the next one. Twice a month means the 15th and the last day of each month; an entered date that is neither is a payday itself, and the 15th or last day after it follow.
+- One time expenses: the cadence value `once` ("One time" in the form). Its only occurrence is its `nextDue` date, and a past date is kept instead of rolled forward. It counts in Coming up, the totals, Next due, the calendar and pay periods, but not in "Save each month for big bills", "All bills ... a month" or "Who's eating my money?". Past ones are listed under "Past one time expenses" at the end of Your bills.
+- Past months: the calendar goes back 12 months. Repeating bills there are drawn by stepping back from the saved date with the same month rules, and marked Scheduled (read only, not a record of what was paid). One time expenses in the past are real records and can be edited or deleted from the day detail.
+- Buffer: one time expenses dated in the last 3 full calendar months are averaged per month (whole cents, rounded half up) and shown under "Save each month for big bills" when above zero.
 - Bills saved before these features have none of the new fields and behave as before. The saved data version stays 1.
 
 ## Privacy and hosting
@@ -58,5 +61,5 @@ Bills are stored in this browser's localStorage, which belongs to the whole orig
 - "Save each month for big bills" counts only bills that come less often than monthly (every 2 months, quarterly, every 6 months, yearly), the same rule the 12 month view uses. Weekly and every 2 weeks bills are left out of that figure, and the smaller "All bills" line shows the monthly share of everything.
 - "Try with example bills" adds 8 made-up bills whose ids start with `example-`. "Remove example bills" deletes only those; every other bill is kept.
 - A monthly, quarterly or yearly bill keeps its original day: 31 Jan, 28 Feb, 31 Mar. A yearly bill on 29 Feb falls on 28 Feb in non-leap years.
-- A due date in the past rolls forward to the first date on or after today.
+- A due date in the past rolls forward to the first date on or after today, except for a one time expense, which stays where it is.
 - "Next 30 days" is today through today plus 29.
