@@ -2,7 +2,7 @@ import { CADENCES, editableDueDate, isValidDate, monthlyEquivalent } from './sch
 import { parseAmount } from './money.js';
 import { billKey } from './dedupe.js';
 
-export const CSV_HEADERS = ['Name', 'Amount', 'How often', 'Next due', 'Monthly share'];
+export const CSV_HEADERS = ['Name', 'Amount', 'How often', 'Next due', 'Monthly share', 'Amount varies'];
 export const MAX_NAME_LENGTH = 60;
 export const MAX_IMPORT_ROWS = 500;
 
@@ -47,6 +47,9 @@ const HEADER_ALIASES = {
   'Next due': ['next due', 'due date', 'due', 'date', 'next payment'],
 };
 
+const VARIES_ALIASES = ['amount varies', 'varies', 'variable', 'amount changes'];
+const TRUTHY_VARIES = ['yes', 'y', 'true', '1'];
+
 const TOTAL_ROW_NAMES = ['total', 'totals', 'sum', 'grand total', 'somme'];
 
 const AMBIGUOUS_CADENCES = ['bimonthly', 'bi monthly'];
@@ -85,6 +88,7 @@ export function toCsv(bills, todayIso) {
     CADENCES[bill.cadence].label,
     editableDueDate(bill, todayIso).value,
     plainAmount(monthlyEquivalent(bill)),
+    bill.amountVaries === true ? 'yes' : '',
   ]);
   return csvText([CSV_HEADERS, ...rows]);
 }
@@ -93,14 +97,21 @@ function csvText(table) {
   return BOM + table.map((row) => row.map(csvField).join(',')).join('\r\n') + '\r\n';
 }
 
-const TEMPLATE_HEADERS = ['Name', 'Amount', 'How often', 'Next due'];
+const TEMPLATE_HEADERS = ['Name', 'Amount', 'How often', 'Next due', 'Amount varies'];
 const TEMPLATE_BILLS = [
   { name: 'Rent', amountCents: 180000, cadence: 'monthly', nextDue: '2027-01-01' },
   { name: 'Car insurance', amountCents: 144000, cadence: 'yearly', nextDue: '2027-03-15' },
+  { name: 'Electricity', amountCents: 9500, cadence: 'monthly', nextDue: '2027-01-20', amountVaries: true },
 ];
 
 export function csvTemplate() {
-  const rows = TEMPLATE_BILLS.map((bill) => [bill.name, plainAmount(bill.amountCents), CADENCES[bill.cadence].label, bill.nextDue]);
+  const rows = TEMPLATE_BILLS.map((bill) => [
+    bill.name,
+    plainAmount(bill.amountCents),
+    CADENCES[bill.cadence].label,
+    bill.nextDue,
+    bill.amountVaries ? 'yes' : '',
+  ]);
   return csvText([TEMPLATE_HEADERS, ...rows]);
 }
 
@@ -243,7 +254,9 @@ function parseRow(cells, order) {
   if (cadence.error) return cadence;
   const due = parseDateText(cells.nextDue, order);
   if (due.error) return due;
-  return { bill: { name, amountCents: amount.cents, cadence: cadence.cadence, nextDue: due.date } };
+  const bill = { name, amountCents: amount.cents, cadence: cadence.cadence, nextDue: due.date };
+  if (TRUTHY_VARIES.includes(cells.varies.trim().toLowerCase())) bill.amountVaries = true;
+  return { bill };
 }
 
 const REQUIRED_COLUMNS = Object.keys(HEADER_ALIASES);
@@ -262,6 +275,7 @@ export function importCsv(text, todayIso) {
   const at = Object.fromEntries(
     REQUIRED_COLUMNS.map((title) => [title, columns.findIndex((column) => HEADER_ALIASES[title].includes(column))]),
   );
+  const variesAt = columns.findIndex((column) => VARIES_ALIASES.includes(column));
   const missing = REQUIRED_COLUMNS.filter((title) => at[title] === -1);
   if (missing.length > 0) {
     return {
@@ -287,6 +301,7 @@ export function importCsv(text, todayIso) {
         amount: cellOf(fields, 'Amount'),
         cadence: cellOf(fields, 'How often'),
         nextDue: cellOf(fields, 'Next due'),
+        varies: fields[variesAt] ?? '',
       },
       order,
     );

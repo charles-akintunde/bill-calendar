@@ -29,6 +29,7 @@ First time only: `npx playwright install chromium`.
 - `src/schedule.js`: pure date and money math on `YYYY-MM-DD` strings in UTC. No DOM, no storage.
 - `src/store.js`: versioned localStorage with safe handling of corrupt or blocked storage, plus an in-memory fake.
 - `src/backup.js`, `src/csv.js`, `src/ics.js`, `src/dedupe.js`: pure text in, text out for the JSON backup, the CSV export and import, the calendar file and the "already present" rule. No DOM.
+- `src/paydays.js`, `src/pay-view.js`: the pay period math (pure) and the list of pay periods.
 - `src/examples.js`: the made-up bills for the empty state, dated relative to today.
 - `src/data-panel.js`, `src/files.js`: the "Your data" panel, the import preview and the file download helper.
 - `src/app.js`: wires the page. User text is only ever set with `textContent`.
@@ -36,9 +37,16 @@ First time only: `npx playwright install chromium`.
 ## Your data
 
 - Download backup saves a JSON file. Restore asks whether to replace everything or add only bills you do not have yet.
-- Export CSV and Import CSV use the columns Name, Amount, How often, Next due and Monthly share (ignored on import). Dates are YYYY-MM-DD or M/D/YYYY when the month is clear; 03/04/2027 is rejected as ambiguous. Nothing is saved until you confirm the preview.
+- Export CSV and Import CSV use the columns Name, Amount, How often, Next due, Monthly share (ignored on import) and Amount varies (optional; yes, y, true or 1 in any case means the amount changes each time, anything else or a missing column means it does not). Dates are YYYY-MM-DD or M/D/YYYY when the month is clear; 03/04/2027 is rejected as ambiguous. Nothing is saved until you confirm the preview.
 - Add to my calendar downloads an .ics file. Bills on the 31st use BYMONTHDAY=-1 and the 29th and 30th use BYSETPOS=-1, so short months keep the clamp. Reminders go off at 9 in the morning.
 - Nothing is uploaded. Files are made and read in the browser.
+
+## Newer features
+
+- Paid: the first coming up date of each bill has a Paid button (also in the calendar day detail). It stores an optional `paidThrough` date on the bill and leaves `nextDue` alone, so a bill on the 31st keeps its 31st. Undo restores the previous value; only the latest payment can be undone.
+- Amount changes each time: an optional `amountVaries: true` on a bill. Amounts show as "about $X" and totals that include one say so.
+- Pay periods: the pay schedule is saved in the preferences (`bill-calendar:prefs:v1`) as `payday: { cadence, nextPayday }`. A period runs from a payday to the day before the next one. Twice a month means the 15th and the last day of each month; an entered date that is neither is a payday itself, and the 15th or last day after it follow.
+- Bills saved before these features have none of the new fields and behave as before. The saved data version stays 1.
 
 ## Privacy and hosting
 

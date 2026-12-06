@@ -39,7 +39,7 @@ test.describe('first visit and example bills', () => {
     await expect(billRows(page)).toHaveCount(7);
 
     await page.getByRole('button', { name: 'Edit Phone' }).click();
-    await page.getByLabel('Amount').fill('70');
+    await page.getByLabel('Amount', { exact: true }).fill('70');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(billRows(page).filter({ hasText: 'Phone' }).getByTestId('bill-amount')).toHaveText('$70.00');
   });

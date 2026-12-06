@@ -15,17 +15,18 @@ const bill = (overrides = {}) => ({
 });
 
 const HEADER = 'Name,Amount,How often,Next due,Monthly share';
-const TEMPLATE_HEADER = 'Name,Amount,How often,Next due';
+const EXPORT_HEADER = `${HEADER},Amount varies`;
+const TEMPLATE_HEADER = 'Name,Amount,How often,Next due,Amount varies';
 const importOne = (row) => importCsv(`${HEADER}\r\n${row}\r\n`);
 
 describe('CSV export', () => {
-  it('V1 has the five columns, plain amounts, ISO dates and CRLF line ends', () => {
+  it('V1 has the six columns, plain amounts, ISO dates and CRLF line ends', () => {
     const text = toCsv([bill(), bill({ id: 'b2', name: 'Car insurance', amountCents: 144000, cadence: 'yearly', nextDue: '2027-03-15' })], TODAY);
     assert.equal(
       text,
-      '﻿' + [HEADER, 'Rent,1800.00,Monthly,2026-12-03,1800.00', 'Car insurance,1440.00,Yearly,2027-03-15,120.00'].join('\r\n') + '\r\n',
+      '﻿' + [EXPORT_HEADER, 'Rent,1800.00,Monthly,2026-12-03,1800.00,', 'Car insurance,1440.00,Yearly,2027-03-15,120.00,'].join('\r\n') + '\r\n',
     );
-    assert.deepEqual(CSV_HEADERS, HEADER.split(','));
+    assert.deepEqual(CSV_HEADERS, EXPORT_HEADER.split(','));
   });
 
   it('V1 starts with a byte order mark so Excel shows accents, and keeps them', () => {
@@ -64,6 +65,17 @@ describe('CSV export', () => {
     assert.deepEqual(rows[0].bill, rest);
   });
 
+  it('V7 a bill whose amount varies is exported with yes and comes back with amountVaries set', () => {
+    const varying = bill({ name: 'Hydro', amountVaries: true });
+    const text = toCsv([varying, bill({ id: 'b2', name: 'Rent' })], TODAY);
+    assert.ok(text.includes('\r\nHydro,1800.00,Monthly,2026-12-03,1800.00,yes\r\n'), text);
+    const { rows } = importCsv(text);
+    assert.deepEqual(rows.map((row) => row.bill), [
+      { name: 'Hydro', amountCents: 180000, cadence: 'monthly', nextDue: '2026-12-03', amountVaries: true },
+      { name: 'Rent', amountCents: 180000, cadence: 'monthly', nextDue: '2026-12-03' },
+    ]);
+  });
+
   const formulaNames = ['=SUM(A1)', '+1', '-2', '@cmd', "'=x"];
   for (const name of formulaNames) {
     it(`V3 a name starting with ${name[0]} is prefixed with ' so a spreadsheet shows text, and imports back as typed`, () => {
@@ -77,12 +89,12 @@ describe('CSV export', () => {
     assert.ok(toCsv([bill({ name: 'A=B+C-D@E' })], TODAY).includes('\r\nA=B+C-D@E,'));
   });
 
-  it('V6 the template has only the four columns people fill in, and two example rows that import without problems', () => {
+  it('V6 the template has only the columns people fill in, and example rows that import without problems', () => {
     const lines = csvTemplate().replace(/^﻿/, '').trimEnd().split('\r\n');
     assert.equal(lines[0], TEMPLATE_HEADER);
-    assert.equal(lines.length, 3);
+    assert.equal(lines.length, 4);
     const imported = importCsv(csvTemplate());
-    assert.equal(imported.rows.length, 2);
+    assert.equal(imported.rows.length, 3);
     assert.deepEqual(imported.rejected, []);
   });
 });
@@ -111,6 +123,28 @@ describe('CSV reading', () => {
   it('V4 works without the Monthly share column and with a leading byte order mark', () => {
     const result = importCsv('﻿Name,Amount,How often,Next due\nRent,1800,Monthly,2026-12-03\n');
     assert.equal(result.rows.length, 1);
+  });
+
+  const variesCells = [
+    ['yes', true],
+    ['Y', true],
+    ['TRUE', true],
+    [' 1 ', true],
+    ['no', false],
+    ['0', false],
+    ['sometimes', false],
+    ['', false],
+  ];
+  for (const [cell, expected] of variesCells) {
+    it(`V7 the Amount varies cell "${cell}" ${expected ? 'marks the bill as varying' : 'leaves the bill as a fixed amount'}`, () => {
+      const result = importCsv(`Name,Amount,How often,Next due,Amount varies\nHydro,95,Monthly,2026-12-15,${cell}\n`);
+      assert.equal(Object.hasOwn(result.rows[0].bill, 'amountVaries'), expected);
+    });
+  }
+
+  it('V7 a file without the Amount varies column imports exactly as before', () => {
+    const result = importCsv(`${HEADER}\r\nRent,1800.00,Monthly,2026-12-03,1800.00\r\n`);
+    assert.deepEqual(result.rows, [{ line: 2, bill: { name: 'Rent', amountCents: 180000, cadence: 'monthly', nextDue: '2026-12-03' } }]);
   });
 
   it('V4 a file missing required columns is refused with the names of the missing ones', () => {

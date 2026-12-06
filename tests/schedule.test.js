@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addDays,
+  editableDueDate,
   isValidDate,
+  lastDueOnOrBefore,
   monthlyEquivalent,
   nextDue,
   nonMonthlySetAside,
@@ -264,5 +266,48 @@ describe('nonMonthlySetAside', () => {
   it('is zero for no bills and for only monthly or more frequent bills', () => {
     assert.deepEqual(nonMonthlySetAside([]), { count: 0, cents: 0 });
     assert.deepEqual(nonMonthlySetAside([bill({ cadence: 'weekly' }), bill({ id: '2' })]), { count: 0, cents: 0 });
+  });
+});
+
+describe('paidThrough', () => {
+  const rent = bill({ cadence: 'monthly', nextDue: '2026-12-03' });
+
+  it('P1 the next due date moves to the following occurrence after the due date is paid', () => {
+    assert.equal(nextDue({ ...rent, paidThrough: '2026-12-03' }, '2026-12-01'), '2027-01-03');
+  });
+
+  it('P1 a paid occurrence is left out of the windows and totals, later ones stay', () => {
+    const paid = { ...rent, paidThrough: '2026-12-03' };
+    assert.deepEqual(occurrences(paid, '2026-12-01', '2027-02-28'), ['2027-01-03', '2027-02-03']);
+    assert.equal(summarize([paid], '2026-12-01').totalDueCents, 0);
+  });
+
+  it('P1 a monthly bill on the 31st keeps its 31st after the clamped February is reached', () => {
+    const paid = bill({ nextDue: '2027-01-31', paidThrough: '2027-01-31' });
+    assert.deepEqual(occurrences(paid, '2027-01-20', '2027-04-30'), ['2027-02-28', '2027-03-31', '2027-04-30']);
+  });
+
+  it('P1 paying a clamped February occurrence moves on to the real 31st', () => {
+    const paid = bill({ nextDue: '2027-01-31', paidThrough: '2027-02-28' });
+    assert.equal(nextDue(paid, '2027-02-10'), '2027-03-31');
+  });
+
+  it('P1 a weekly bill moves on by one week', () => {
+    assert.equal(nextDue(bill({ cadence: 'weekly', nextDue: '2026-12-04', paidThrough: '2026-12-04' }), '2026-12-01'), '2026-12-11');
+  });
+
+  it('P1 a paid date that is already behind today changes nothing', () => {
+    assert.equal(nextDue({ ...rent, paidThrough: '2026-11-03' }, '2026-12-01'), '2026-12-03');
+  });
+
+  it('P1 a paid date that is not a real date is ignored', () => {
+    assert.equal(nextDue({ ...rent, paidThrough: '2026-02-30' }, '2026-12-01'), '2026-12-03');
+    assert.equal(nextDue({ ...rent, paidThrough: 5 }, '2026-12-01'), '2026-12-03');
+  });
+
+  it('P1 the date shown for editing and the calendar file start follow the unpaid schedule they always used', () => {
+    const paid = { ...rent, nextDue: '2026-11-03', paidThrough: '2026-12-03' };
+    assert.equal(editableDueDate(paid, '2026-12-01').value, '2027-01-03');
+    assert.equal(lastDueOnOrBefore(paid, '2026-12-05'), lastDueOnOrBefore(rent, '2026-12-05'));
   });
 });

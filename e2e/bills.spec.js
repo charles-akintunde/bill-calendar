@@ -31,8 +31,8 @@ test.describe('summary and list', () => {
 
       await expect(page.locator('#amount-error')).toBeVisible();
       await expect(page.locator('#amount-error')).not.toBeEmpty();
-      await expect(page.getByLabel('Amount')).toHaveAttribute('aria-invalid', 'true');
-      await expect(page.getByLabel('Amount')).toBeFocused();
+      await expect(page.getByLabel('Amount', { exact: true })).toHaveAttribute('aria-invalid', 'true');
+      await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
       await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(0);
       expect(await readStored(page)).toBeNull();
     });
@@ -40,7 +40,7 @@ test.describe('summary and list', () => {
 
   test('S2 a missing name and a missing date are each explained', async ({ page }) => {
     await openApp(page);
-    await page.getByLabel('Amount').fill('10');
+    await page.getByLabel('Amount', { exact: true }).fill('10');
     await page.getByRole('button', { name: 'Add bill' }).click();
 
     await expect(page.locator('#name-error')).toBeVisible();
@@ -125,8 +125,8 @@ test.describe('editing and deleting', () => {
 
     await page.getByRole('button', { name: 'Edit Rent' }).click();
     await expect(page.getByRole('heading', { name: 'Edit Rent' })).toBeVisible();
-    await expect(page.getByLabel('Amount')).toHaveValue('1800.00');
-    await page.getByLabel('Amount').fill('1,900.50');
+    await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('1800.00');
+    await page.getByLabel('Amount', { exact: true }).fill('1,900.50');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
     await expect(summary(page).total).toHaveText('$1,900.50');
@@ -140,11 +140,11 @@ test.describe('editing and deleting', () => {
     await openApp(page);
     await addBill(page, { name: 'Rent', amount: '1800', nextDue: '2026-12-03' });
     await page.getByRole('button', { name: 'Edit Rent' }).click();
-    await page.getByLabel('Amount').fill('5');
+    await page.getByLabel('Amount', { exact: true }).fill('5');
     await page.getByRole('button', { name: 'Cancel' }).click();
 
     await expect(page.getByTestId('bill-amount')).toHaveText('$1,800.00');
-    await expect(page.getByLabel('Amount')).toHaveValue('');
+    await expect(page.getByLabel('Amount', { exact: true })).toHaveValue('');
     await expect(page.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
   });
 

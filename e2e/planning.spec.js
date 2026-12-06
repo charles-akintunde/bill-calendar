@@ -59,7 +59,7 @@ test.describe('review fixes', () => {
     await expect(page.getByLabel('Next due')).toHaveValue('2027-01-31');
     await expect(page.getByTestId('next-due-hint')).toHaveText('Next: Sun, Feb 28, 2027');
 
-    await page.getByLabel('Amount').fill('1900');
+    await page.getByLabel('Amount', { exact: true }).fill('1900');
     await page.getByRole('button', { name: 'Save changes' }).click();
     expect((await storedBills(page))[0].nextDue).toBe('2027-01-31');
     await expect(page.getByTestId('next-due-hint')).toBeHidden();
@@ -80,7 +80,7 @@ test.describe('review fixes', () => {
     expect(await readKey(page, BACKUP_KEY)).toBeNull();
 
     await page.getByRole('button', { name: 'Edit Rent' }).click();
-    await page.getByLabel('Amount').fill('1900');
+    await page.getByLabel('Amount', { exact: true }).fill('1900');
     await page.getByRole('button', { name: 'Save changes' }).click();
 
     expect(await readKey(page, BACKUP_KEY)).toBe(raw);
@@ -168,7 +168,7 @@ test.describe('review fixes', () => {
     await expect(page.locator('#amount-error')).toContainText('could be $1.20 or $1200');
     await expect(rows(page)).toHaveCount(1);
 
-    await page.getByLabel('Amount').fill('1 650,00 $');
+    await page.getByLabel('Amount', { exact: true }).fill('1 650,00 $');
     await page.getByRole('button', { name: 'Add bill' }).click();
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByTestId('bill-amount').filter({ hasText: '$1,650.00' })).toHaveCount(1);
@@ -238,7 +238,7 @@ test.describe('persona quick wins', () => {
     await openApp(page);
     await addBill(page, { name: 'Car insurance', amount: '1440', cadence: 'Yearly', nextDue: '2027-03-15' });
 
-    await expect(page.getByLabel('How often')).toHaveValue('yearly');
+    await expect(page.getByLabel('How often', { exact: true })).toHaveValue('yearly');
     await expect(page.getByLabel('Name')).toBeFocused();
   });
 

@@ -1,12 +1,16 @@
-import { addDays, monthBounds, monthOccurrences, weekdayOf } from './schedule.js';
-import { formatCents } from './money.js';
-import { element, formatDay, formatMonth, plural } from './format.js';
+import { addDays, monthBounds, monthOccurrences, nextDue, weekdayOf } from './schedule.js';
+import { formatBillAmount, formatEstimate, isEstimate } from './money.js';
+import { element, formatDay, formatMonth, paidButton, plural } from './format.js';
 
 const WEEK_LENGTH = 7;
 const MAX_CHIPS = 2;
 
 function sumCents(entries) {
   return entries.reduce((sum, entry) => sum + entry.bill.amountCents, 0);
+}
+
+function sumLabel(entries) {
+  return formatEstimate(sumCents(entries), entries.some((entry) => isEstimate(entry.bill)));
 }
 
 function groupByDate(entries) {
@@ -20,7 +24,7 @@ function groupByDate(entries) {
 
 function buildChip(bill) {
   const chip = element('span', 'chip');
-  chip.append(Object.assign(element('span', 'chip-name', bill.name), { dir: 'auto' }), element('span', 'chip-amount', formatCents(bill.amountCents)));
+  chip.append(Object.assign(element('span', 'chip-name', bill.name), { dir: 'auto' }), element('span', 'chip-amount', formatBillAmount(bill)));
   return chip;
 }
 
@@ -45,7 +49,7 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
   button.setAttribute('aria-pressed', String(date === selectedDate));
   button.setAttribute(
     'aria-label',
-    `${formatDay(date, todayIso, { withYear: true })}, ${plural(entries.length, 'bill')}, ${formatCents(sumCents(entries))}`,
+    `${formatDay(date, todayIso, { withYear: true })}, ${plural(entries.length, 'bill')}, ${sumLabel(entries)}`,
   );
   if (date === selectedDate) cell.classList.add('is-selected');
 
@@ -80,7 +84,7 @@ export function renderMonthGrid({ body, bills, monthKey, todayIso, selectedDate 
   }
 
   const entries = [...byDate.values()].flat();
-  return { payments: entries.length, totalCents: sumCents(entries) };
+  return { payments: entries.length, totalCents: sumCents(entries), hasEstimate: entries.some((entry) => isEstimate(entry.bill)) };
 }
 
 function replaceIfChanged(container, fresh) {
@@ -101,11 +105,12 @@ export function renderDayDetail({ container, bills, monthKey, date, todayIso }) 
   const list = element('ul', 'day-detail-list');
   for (const { bill } of entries) {
     const item = element('li');
-    item.append(Object.assign(element('span', 'day-detail-name', bill.name), { dir: 'auto' }), element('span', 'money', formatCents(bill.amountCents)));
+    item.append(Object.assign(element('span', 'day-detail-name', bill.name), { dir: 'auto' }), element('span', 'money', formatBillAmount(bill)));
+    if (date === nextDue(bill, todayIso)) item.append(paidButton({ bill, date, todayIso }));
     list.append(item);
   }
   const total = element('p', 'day-detail-total');
-  total.append('Total ', element('span', 'money', formatCents(sumCents(entries))));
+  total.append('Total ', element('span', 'money', sumLabel(entries)));
   fresh.append(title, list, total);
   replaceIfChanged(container, fresh);
 }
@@ -119,13 +124,13 @@ export function renderYear({ list, summary, totals, peaks }) {
     const row = element('li', isPeak ? 'year-row is-peak' : 'year-row');
     row.dataset.month = entry.month;
 
-    const extrasText = entry.largeBills.map((large) => `${large.name} ${formatCents(large.amountCents)}`).join(' · ');
+    const extrasText = entry.largeBills.map((large) => `${large.name} ${formatEstimate(large.amountCents, large.amountVaries === true)}`).join(' · ');
     const button = element('button', 'year-button');
     button.type = 'button';
     button.dataset.month = entry.month;
     button.setAttribute(
       'aria-label',
-      `${formatMonth(entry.month)}, ${formatCents(entry.totalCents)}, ${plural(entry.payments, 'payment')}${extrasText ? `, including ${extrasText}` : ''}. Show in calendar.`,
+      `${formatMonth(entry.month)}, ${formatEstimate(entry.totalCents, entry.hasEstimate)}, ${plural(entry.payments, 'payment')}${extrasText ? `, including ${extrasText}` : ''}. Show in calendar.`,
     );
 
     const label = element('span', 'year-label');
@@ -138,7 +143,7 @@ export function renderYear({ list, summary, totals, peaks }) {
     fill.style.width = largest > 0 ? `${Math.round((entry.totalCents / largest) * 100)}%` : '0%';
     bar.append(fill);
 
-    button.append(label, bar, element('span', 'year-total money', formatCents(entry.totalCents)));
+    button.append(label, bar, element('span', 'year-total money', formatEstimate(entry.totalCents, entry.hasEstimate)));
     if (extrasText) button.append(element('span', 'year-extras', extrasText));
     row.append(button);
     list.append(row);
@@ -146,6 +151,6 @@ export function renderYear({ list, summary, totals, peaks }) {
 
   const peak = totals.find((entry) => peaks.includes(entry.month));
   summary.textContent = peak
-    ? `Biggest month: ${formatMonth(peak.month)}, ${formatCents(peak.totalCents)}.`
+    ? `Biggest month: ${formatMonth(peak.month)}, ${formatEstimate(peak.totalCents, peak.hasEstimate)}.`
     : 'Every month looks about the same.';
 }

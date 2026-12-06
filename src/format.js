@@ -45,6 +45,15 @@ export function element(tag, className, text) {
   return node;
 }
 
+export function paidButton({ bill, date, todayIso }) {
+  const button = element('button', 'btn btn-quiet btn-small paid-button', 'Paid');
+  button.type = 'button';
+  button.dataset.action = 'paid';
+  button.dataset.billId = bill.id;
+  button.setAttribute('aria-label', `Mark ${bill.name} paid for ${formatDay(date, todayIso)}`);
+  return button;
+}
+
 export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
 }

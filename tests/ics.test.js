@@ -43,6 +43,12 @@ describe('calendar file layout', () => {
     ]);
   });
 
+  it('I1 the title says "about" for a bill whose amount changes each time', () => {
+    const varying = buildIcs([bill({ amountVaries: true })], { now: NOW, todayIso: TODAY, reminderDays: 2 });
+    assert.ok(linesOf(varying).includes('SUMMARY:Rent about $1\\,800.00'));
+    assert.ok(linesOf(varying).includes('DESCRIPTION:Rent about $1\\,800.00'));
+  });
+
   it('I1 the UID depends only on the bill, so exporting again later keeps it', () => {
     const later = buildIcs([bill({ amountCents: 1, nextDue: '2027-01-01' })], { now: new Date('2027-05-05T00:00:00Z'), todayIso: '2027-05-05', reminderDays: null });
     assert.equal(linesOf(later).find((line) => line.startsWith('UID:')), 'UID:b1@bill-calendar');

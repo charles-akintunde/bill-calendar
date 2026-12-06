@@ -33,7 +33,7 @@
     <noscript><p class="notice">Bill Calendar needs JavaScript to run. Turn it on for this page to add and see your bills.</p></noscript>
 
     <div id="notice" class="notice" role="status" hidden></div>
-    <div id="flash" class="notice notice-info" role="status" hidden></div>
+    <div id="flash" class="notice notice-info" role="status" hidden><span id="flash-text"></span></div>
     <div id="example-notice" class="notice notice-info example-notice" hidden>
       <p>These are example bills, not yours. Edit or delete them like any other, or clear them all at once.</p>
       <button type="button" class="btn btn-quiet btn-small" id="example-remove">Remove example bills</button>
@@ -95,6 +95,10 @@
               <button type="button" class="btn btn-quiet" id="cancel-edit" hidden>Cancel</button>
             </div>
           </div>
+          <label class="check-field" for="amountVaries">
+            <input id="amountVaries" name="amountVaries" type="checkbox">
+            <span>Amount changes each time (enter a typical amount)</span>
+          </label>
           <p class="form-note">A date in the past is fine. It moves forward to the next one on its own.</p>
           </fieldset>
         </form>
@@ -115,6 +119,7 @@
           <button type="button" class="tab" role="tab" id="tab-list" aria-controls="panel-list" aria-selected="true">List</button>
           <button type="button" class="tab" role="tab" id="tab-calendar" aria-controls="panel-calendar" aria-selected="false" tabindex="-1">Calendar</button>
           <button type="button" class="tab" role="tab" id="tab-year" aria-controls="panel-year" aria-selected="false" tabindex="-1">Next 12 months</button>
+          <button type="button" class="tab" role="tab" id="tab-pay" aria-controls="panel-pay" aria-selected="false" tabindex="-1">Pay periods</button>
         </div>
 
         <div id="panel-list" role="tabpanel" aria-labelledby="tab-list">
@@ -179,6 +184,35 @@
             <ol class="year-list" id="year-list" data-testid="year-list"></ol>
           </section>
         </div>
+
+        <div id="panel-pay" role="tabpanel" aria-labelledby="tab-pay" hidden>
+          <section class="panel" aria-labelledby="pay-title">
+            <h2 id="pay-title">Pay periods</h2>
+            <p class="year-note" id="pay-intro">See what comes out between one payday and the next, so you can plan each paycheque. Tell us how often you are paid and when your next payday is.</p>
+            <p class="pay-summary" id="pay-summary" data-testid="pay-summary" hidden></p>
+            <ol class="pay-list" id="pay-list" data-testid="pay-list"></ol>
+            <details class="pay-setup" id="pay-setup" open>
+              <summary id="pay-setup-summary">Pay schedule</summary>
+              <form id="pay-form" novalidate autocomplete="off">
+                <div class="pay-form-row">
+                  <div class="field">
+                    <label for="pay-cadence">How often are you paid?</label>
+                    <select id="pay-cadence" name="pay-cadence"></select>
+                  </div>
+                  <div class="field">
+                    <label for="pay-next">Next payday</label>
+                    <input id="pay-next" name="pay-next" type="date" aria-describedby="pay-next-error">
+                    <p class="field-error" id="pay-next-error" hidden></p>
+                  </div>
+                  <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="pay-save">Save pay schedule</button>
+                  </div>
+                </div>
+                <p class="form-note">A date in the past is fine. It moves forward to the next payday on its own.</p>
+              </form>
+            </details>
+          </section>
+        </div>
       </div>
       <section class="panel data-panel" id="data-panel" aria-labelledby="data-title">
         <h2 id="data-title">Your data</h2>
@@ -220,7 +254,7 @@
                   <p>Choose Import CSV. You see every row before anything is added.</p>
                 </li>
               </ol>
-              <p class="data-hint">Your own sheet works too if it has columns for Name, Amount, How often and Next due. Bill, Cost, Frequency or Due date also work, and extra columns are ignored.</p>
+              <p class="data-hint">Your own sheet works too if it has columns for Name, Amount, How often and Next due. Bill, Cost, Frequency or Due date also work, and extra columns are ignored. An optional Amount varies column marks bills whose amount changes each time: write yes for those and leave the rest blank.</p>
             </details>
           </section>
 

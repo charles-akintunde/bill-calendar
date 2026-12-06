@@ -54,3 +54,15 @@ export function parseAmount(text) {
 export function formatCents(cents) {
   return currency.format(cents / 100);
 }
+
+export function isEstimate(bill) {
+  return bill.amountVaries === true;
+}
+
+export function formatBillAmount(bill) {
+  return formatEstimate(bill.amountCents, isEstimate(bill));
+}
+
+export function formatEstimate(cents, estimated) {
+  return estimated ? `about ${formatCents(cents)}` : formatCents(cents);
+}

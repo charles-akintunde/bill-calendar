@@ -1,5 +1,5 @@
 import { CADENCES, lastDueOnOrBefore } from './schedule.js';
-import { formatCents } from './money.js';
+import { formatBillAmount } from './money.js';
 
 export const ICS_FILE_NAME = 'bill-calendar.ics';
 export const DEFAULT_REMINDER_DAYS = 2;
@@ -80,7 +80,7 @@ function icsTimestamp(now) {
 }
 
 function eventLines(bill, { stamp, todayIso, reminderDays }) {
-  const summary = `${bill.name} ${formatCents(bill.amountCents)}`;
+  const summary = `${bill.name} ${formatBillAmount(bill)}`;
   const lines = [
     'BEGIN:VEVENT',
     `UID:${escapeText(bill.id)}@bill-calendar`,

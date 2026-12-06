@@ -7,21 +7,24 @@ import {
   monthKeyOf,
   monthTotals,
   monthsBetween,
+  nextDue,
   peakMonths,
 } from './schedule.js';
-import { formatCents, parseAmount } from './money.js';
+import { formatBillAmount, formatEstimate, parseAmount } from './money.js';
 import { PREFS_KEY, createStore, getBrowserStorage } from './store.js';
-import { addBill, createBillState, editBill, isBillsStorageKey, removeBill, removeExampleBills } from './state.js';
+import { addBill, createBillState, editBill, isBillsStorageKey, removeBill, removeExampleBills, setPaidThrough } from './state.js';
 import { exampleBills, isExampleBill } from './examples.js';
 import { element, formatDay, formatMonth, plural, setText } from './format.js';
 import { renderDayDetail, renderMonthGrid, renderYear } from './calendar.js';
 import { renderBillRows, renderSummaryCards, renderUpcoming } from './list.js';
 import { mountDataPanel } from './data-panel.js';
+import { PAY_CADENCES, planPayPeriods } from './paydays.js';
+import { renderPayPeriods } from './pay-view.js';
 
 const FIELDS = ['name', 'amount', 'nextDue'];
 const MONTHS_AHEAD = 12;
 const MIDNIGHT_CHECK_MS = 60_000;
-const TABS = ['list', 'calendar', 'year'];
+const TABS = ['list', 'calendar', 'year', 'pay'];
 const PHONE_QUERY = '(max-width: 40rem)';
 
 function noticeText({ kind, dropped }) {
@@ -65,6 +68,7 @@ export function mountApp(doc, { store, today }) {
   byId('bill-fieldset').disabled = false;
   const form = byId('bill-form');
   const inputs = { name: byId('name'), amount: byId('amount'), cadence: byId('cadence'), nextDue: byId('nextDue') };
+  const variesInput = byId('amountVaries');
   const submitButton = byId('submit-button');
   const cancelButton = byId('cancel-edit');
   const addToggle = byId('add-toggle');
@@ -79,6 +83,17 @@ export function mountApp(doc, { store, today }) {
   }
   inputs.cadence.value = 'monthly';
 
+  const payCadence = byId('pay-cadence');
+  const payNext = byId('pay-next');
+  for (const [key, cadence] of Object.entries(PAY_CADENCES)) {
+    const option = element('option', '', cadence.label);
+    option.value = key;
+    payCadence.append(option);
+  }
+  const undoButton = element('button', 'btn btn-quiet btn-small', 'Undo');
+  undoButton.type = 'button';
+  undoButton.id = 'flash-undo';
+
   const state = createBillState(store);
   let editingId = null;
   let addOpen = false;
@@ -87,6 +102,9 @@ export function mountApp(doc, { store, today }) {
   const savedPrefs = store.loadPrefs();
   let rangeDays = savedPrefs.rangeDays;
   let lastBackup = savedPrefs.lastBackup;
+  let payday = savedPrefs.payday;
+  let undoPaid = null;
+  let editStart = null;
   let activeTab = 'list';
   let viewMonth = monthKeyOf(today());
   let selectedDate = null;
@@ -105,7 +123,13 @@ export function mountApp(doc, { store, today }) {
     setText(notice, problem ? noticeText(problem) : '');
     const flash = byId('flash');
     flash.hidden = flashMessage === null;
-    setText(flash, flashMessage ?? '');
+    setText(byId('flash-text'), flashMessage ?? '');
+    if (undoPaid && flashMessage !== null) flash.append(undoButton);
+    else undoButton.remove();
+  }
+
+  function savePrefs() {
+    store.savePrefs({ rangeDays, lastBackup, payday });
   }
 
   function renderAddPanel() {
@@ -138,14 +162,33 @@ export function mountApp(doc, { store, today }) {
 
     const totals = renderMonthGrid({ body: byId('cal-body'), bills, monthKey: viewMonth, todayIso, selectedDate });
     byId('month-total-label').textContent = `Total for ${formatMonth(viewMonth)}`;
-    byTestId('month-total').textContent = formatCents(totals.totalCents);
-    byTestId('month-count').textContent = `(${plural(totals.payments, 'payment')})`;
+    byTestId('month-total').textContent = formatEstimate(totals.totalCents, totals.hasEstimate);
+    byTestId('month-count').textContent = `(${plural(totals.payments, 'payment')}${totals.hasEstimate ? ', includes estimates' : ''})`;
     renderDayDetail({ container: byId('day-detail'), bills, monthKey: viewMonth, date: selectedDate, todayIso });
   }
 
   function renderYearView(todayIso) {
     const totals = monthTotals(state.bills(), monthKeyOf(todayIso), MONTHS_AHEAD);
     renderYear({ list: byId('year-list'), summary: byId('year-summary'), totals, peaks: peakMonths(totals) });
+  }
+
+  function renderPayView(todayIso) {
+    const isSet = payday !== null;
+    byId('pay-intro').hidden = isSet;
+    byId('pay-summary').hidden = !isSet;
+    byId('pay-list').hidden = !isSet;
+    setText(byId('pay-setup-summary'), isSet ? 'Change pay schedule' : 'Pay schedule');
+    if (!isSet) {
+      byId('pay-setup').open = true;
+      byId('pay-list').replaceChildren();
+      return;
+    }
+    const periods = planPayPeriods(state.bills(), payday, todayIso);
+    renderPayPeriods({ list: byId('pay-list'), periods, todayIso });
+    setText(
+      byId('pay-summary'),
+      `Paid: ${PAY_CADENCES[payday.cadence].label}. Next payday: ${formatDay(periods[1].start, todayIso)}.`,
+    );
   }
 
   function renderTabs() {
@@ -175,11 +218,13 @@ export function mountApp(doc, { store, today }) {
     renderTabs();
     renderCalendar(todayIso);
     renderYearView(todayIso);
+    renderPayView(todayIso);
     dataPanel.render();
   }
 
   function commit(change) {
     flashMessage = null;
+    undoPaid = null;
     const result = state.commit(change);
     render();
     return result;
@@ -227,7 +272,9 @@ export function mountApp(doc, { store, today }) {
     else if (!isValidDate(due)) errors.nextDue = 'Enter a date between 1900 and 2200.';
 
     if (Object.keys(errors).length > 0) return { errors };
-    return { bill: { name, amountCents: amount.cents, cadence: inputs.cadence.value, nextDue: due } };
+    const bill = { name, amountCents: amount.cents, cadence: inputs.cadence.value, nextDue: due };
+    if (variesInput.checked) bill.amountVaries = true;
+    return { bill };
   }
 
   function hideDueHint() {
@@ -249,6 +296,8 @@ export function mountApp(doc, { store, today }) {
     inputs.name.value = '';
     inputs.amount.value = '';
     inputs.nextDue.value = '';
+    variesInput.checked = false;
+    editStart = null;
   }
 
   function startEdit(id) {
@@ -262,6 +311,8 @@ export function mountApp(doc, { store, today }) {
     inputs.amount.value = (bill.amountCents / 100).toFixed(2);
     inputs.cadence.value = bill.cadence;
     inputs.nextDue.value = due.value;
+    variesInput.checked = bill.amountVaries === true;
+    editStart = { due: due.value, cadence: bill.cadence };
     if (due.hint) {
       dueHint.textContent = `Next: ${formatDay(due.hint, todayIso, { withYear: true })}`;
       dueHint.hidden = false;
@@ -310,7 +361,7 @@ export function mountApp(doc, { store, today }) {
 
   function askToDelete(bill, trigger) {
     pendingDelete = { bill, trigger, confirmed: false };
-    byId('confirm-text').textContent = `"${bill.name}" (${formatCents(bill.amountCents)}, ${CADENCES[bill.cadence].label.toLowerCase()}) will be removed from your list. This cannot be undone.`;
+    byId('confirm-text').textContent = `"${bill.name}" (${formatBillAmount(bill)}, ${CADENCES[bill.cadence].label.toLowerCase()}) will be removed from your list. This cannot be undone.`;
     dialog.returnValue = '';
     dialog.showModal();
     byId('confirm-cancel').focus();
@@ -361,7 +412,9 @@ export function mountApp(doc, { store, today }) {
 
     if (editingId) {
       const id = editingId;
-      commit(editBill(id, bill));
+      const original = state.bills().find((existing) => existing.id === id);
+      const sameSchedule = original?.paidThrough && editStart?.due === bill.nextDue && editStart.cadence === bill.cadence;
+      commit(editBill(id, sameSchedule ? { ...bill, paidThrough: original.paidThrough } : bill));
       const stillThere = state.bills().some((existing) => existing.id === id);
       leaveEditMode();
       resetForm();
@@ -427,7 +480,7 @@ export function mountApp(doc, { store, today }) {
       const chosen = Number(radio.value);
       if (!RANGE_OPTIONS.includes(chosen)) return;
       rangeDays = chosen;
-      store.savePrefs({ rangeDays, lastBackup });
+      savePrefs();
       render();
     });
   }
@@ -479,9 +532,75 @@ export function mountApp(doc, { store, today }) {
   });
 
   function refreshAndRender() {
-    dropEditOfRemovedBill(state.refresh().removed);
+    const before = JSON.stringify(state.bills());
+    const { removed } = state.refresh();
+    if (JSON.stringify(state.bills()) !== before) {
+      flashMessage = null;
+      undoPaid = null;
+    }
+    dropEditOfRemovedBill(removed);
     render();
   }
+
+  function markPaid(id) {
+    const bill = state.bills().find((candidate) => candidate.id === id);
+    if (!bill) return;
+    const previous = bill.paidThrough;
+    commit(setPaidThrough(id, nextDue(bill, today())));
+    undoPaid = { id, previous };
+    flashMessage = `Marked ${bill.name} paid.`;
+    render();
+    announce(`Marked ${bill.name} paid.`);
+    undoButton.focus({ preventScroll: true });
+  }
+
+  function onPaidClick(event) {
+    const button = event.target.closest('button[data-action="paid"]');
+    if (button) markPaid(button.dataset.billId);
+  }
+  byId('upcoming-list').addEventListener('click', onPaidClick);
+  byId('day-detail').addEventListener('click', onPaidClick);
+
+  undoButton.addEventListener('click', () => {
+    if (!undoPaid) return;
+    const { id, previous } = undoPaid;
+    const bill = state.bills().find((candidate) => candidate.id === id);
+    commit(setPaidThrough(id, previous));
+    announce(`Restored ${bill?.name ?? 'the bill'}.`);
+    doc.querySelector(`[data-action="paid"][data-bill-id="${CSS.escape(id)}"]`)?.focus();
+  });
+
+  function fillPayForm() {
+    if (!payday) return;
+    payCadence.value = payday.cadence;
+    payNext.value = payday.nextPayday;
+  }
+  fillPayForm();
+  byId('pay-setup').open = payday === null;
+
+  byId('pay-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const error = byId('pay-next-error');
+    const next = payNext.value;
+    const message = !next ? 'Pick the next payday.' : !isValidDate(next) ? 'Enter a date between 1900 and 2200.' : '';
+    error.hidden = message === '';
+    setText(error, message);
+    if (message) {
+      payNext.setAttribute('aria-invalid', 'true');
+      payNext.focus();
+      return;
+    }
+    payNext.removeAttribute('aria-invalid');
+    payday = { cadence: payCadence.value, nextPayday: next };
+    savePrefs();
+    byId('pay-setup').open = false;
+    render();
+    announce('Saved your pay schedule.');
+  });
+  payNext.addEventListener('input', () => {
+    byId('pay-next-error').hidden = true;
+    payNext.removeAttribute('aria-invalid');
+  });
 
   doc.addEventListener('visibilitychange', () => {
     if (!doc.hidden) refreshAndRender();
@@ -490,7 +609,8 @@ export function mountApp(doc, { store, today }) {
   win.addEventListener('storage', (event) => {
     if (isBillsStorageKey(event.key)) refreshAndRender();
     else if (event.key === PREFS_KEY) {
-      ({ rangeDays, lastBackup } = store.loadPrefs());
+      ({ rangeDays, lastBackup, payday } = store.loadPrefs());
+      fillPayForm();
       render();
     }
   });
@@ -504,7 +624,7 @@ export function mountApp(doc, { store, today }) {
     getLastBackup: () => lastBackup,
     setLastBackup(date) {
       lastBackup = date;
-      store.savePrefs({ rangeDays, lastBackup });
+      savePrefs();
       render();
     },
   });

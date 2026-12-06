@@ -21,7 +21,7 @@ test.describe('storage', () => {
     await addBill(page, { name: 'Rent', amount: '1800', nextDue: '2026-12-03' });
     await addBill(page, { name: 'Netflix', amount: '16.49', nextDue: '2026-12-10' });
     await page.getByRole('button', { name: 'Edit Rent' }).click();
-    await page.getByLabel('Amount').fill('1900');
+    await page.getByLabel('Amount', { exact: true }).fill('1900');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('button', { name: 'Delete Netflix' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();

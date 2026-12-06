@@ -42,13 +42,13 @@ test.describe('several tabs', () => {
     await openApp(tabB);
 
     await tabA.getByRole('button', { name: 'Edit Rent' }).click();
-    await tabA.getByLabel('Amount').fill('9999');
+    await tabA.getByLabel('Amount', { exact: true }).fill('9999');
     await tabB.getByRole('button', { name: 'Delete Rent' }).click();
     await tabB.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 
     await expect(tabA.locator('#flash')).toHaveText('Rent was deleted in another tab.');
     await expect(tabA.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
-    await expect(tabA.getByLabel('Amount')).toHaveValue('');
+    await expect(tabA.getByLabel('Amount', { exact: true })).toHaveValue('');
     await expect(rows(tabA)).toHaveCount(1);
     expect((await storedBills(tabA)).map((bill) => bill.name)).toEqual(['Hydro']);
 
@@ -59,7 +59,7 @@ test.describe('several tabs', () => {
     }
 
     await tabA.getByLabel('Name').fill('Phone');
-    await tabA.getByLabel('Amount').fill('65');
+    await tabA.getByLabel('Amount', { exact: true }).fill('65');
     await tabA.getByLabel('Next due').fill('2026-12-18');
     await tabA.getByRole('button', { name: 'Add bill' }).click();
     await expect(tabA.locator('#flash')).toBeHidden();
@@ -117,7 +117,7 @@ test.describe('edit form details', () => {
     await page.getByRole('button', { name: 'Edit Rent' }).click();
     await expect(page.getByTestId('next-due-hint')).toBeVisible();
 
-    await page.getByLabel('How often').selectOption('quarterly');
+    await page.getByLabel('How often', { exact: true }).selectOption('quarterly');
     await expect(page.getByTestId('next-due-hint')).toBeHidden();
   });
 
@@ -147,7 +147,7 @@ test.describe('edit form details', () => {
 test.describe('more ways to pay', () => {
   test('C1 how often offers every 2 months and every 6 months, and the formula follows', async ({ page }) => {
     await openApp(page);
-    const options = await page.getByLabel('How often').locator('option').allTextContents();
+    const options = await page.getByLabel('How often', { exact: true }).locator('option').allTextContents();
     expect(options).toEqual(['Weekly', 'Every 2 weeks', 'Monthly', 'Every 2 months', 'Quarterly', 'Every 6 months', 'Yearly']);
 
     await addBill(page, { name: 'Hydro', amount: '64.10', cadence: 'Every 2 months', nextDue: '2026-12-12' });
@@ -264,7 +264,7 @@ test.describe('add form on phones', () => {
     await expect(page.getByLabel('Name')).toBeFocused();
 
     await page.getByLabel('Name').fill('Hydro');
-    await page.getByLabel('Amount').fill('110');
+    await page.getByLabel('Amount', { exact: true }).fill('110');
     await page.getByLabel('Next due').fill('2026-12-15');
     await page.getByRole('button', { name: 'Add bill' }).click();
 
@@ -311,7 +311,7 @@ test.describe('add form on phones', () => {
     await expect(page.getByLabel('Name')).toBeVisible();
     await expect(page.getByLabel('Name')).toBeFocused();
 
-    await page.getByLabel('Amount').fill('1900');
+    await page.getByLabel('Amount', { exact: true }).fill('1900');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(page.getByLabel('Name')).toBeHidden();
     await expect(page.getByTestId('bill-amount')).toHaveText('$1,900.00');

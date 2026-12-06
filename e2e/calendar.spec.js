@@ -37,9 +37,11 @@ test.describe('view tabs', () => {
     await page.keyboard.press('ArrowRight');
     await expect(page.locator('#panel-year')).toBeVisible();
     await page.keyboard.press('ArrowRight');
+    await expect(page.locator('#panel-pay')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
     await expect(page.locator('#panel-list')).toBeVisible();
     await page.keyboard.press('End');
-    await expect(page.locator('#panel-year')).toBeVisible();
+    await expect(page.locator('#panel-pay')).toBeVisible();
     await page.keyboard.press('Home');
     await expect(page.locator('#panel-list')).toBeVisible();
   });
@@ -274,7 +276,7 @@ test.describe('next 12 months', () => {
   test('C6 the numbers follow an edit immediately', async ({ page }) => {
     await openApp(page, { seed: bills });
     await page.getByRole('button', { name: 'Edit Car insurance' }).click();
-    await page.getByLabel('Amount').fill('3000');
+    await page.getByLabel('Amount', { exact: true }).fill('3000');
     await page.getByRole('button', { name: 'Save changes' }).click();
     await page.getByRole('tab', { name: 'Next 12 months' }).click();
 

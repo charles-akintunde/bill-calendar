@@ -61,7 +61,7 @@ describe('monthOccurrences and monthTotals', () => {
       '2026-12-25 Gym',
     ]);
     const [december] = monthTotals(slice1Bills, '2026-12', 1);
-    assert.deepEqual(december, { month: '2026-12', payments: 6, totalCents: 180000 + 1649 + 4 * 2500, largeBills: [] });
+    assert.deepEqual(december, { month: '2026-12', payments: 6, totalCents: 180000 + 1649 + 4 * 2500, hasEstimate: false, largeBills: [] });
   });
 
   it('C4 a monthly bill anchored on the 31st appears on 28 February 2027', () => {

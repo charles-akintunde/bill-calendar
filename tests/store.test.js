@@ -172,30 +172,79 @@ describe('store', () => {
 
 describe('preferences', () => {
   it('C5 defaults to 30 days', () => {
-    assert.deepEqual(createStore(createMemoryStorage()).loadPrefs(), { rangeDays: 30, lastBackup: null });
+    assert.deepEqual(createStore(createMemoryStorage()).loadPrefs(), { rangeDays: 30, lastBackup: null, payday: null });
   });
 
   it('C5 remembers a chosen range', () => {
     const storage = createMemoryStorage();
     createStore(storage).savePrefs({ rangeDays: 90 });
-    assert.deepEqual(createStore(storage).loadPrefs(), { rangeDays: 90, lastBackup: null });
+    assert.deepEqual(createStore(storage).loadPrefs(), { rangeDays: 90, lastBackup: null, payday: null });
   });
 
   it('C5 falls back to 30 days for a range that is not offered or unreadable data', () => {
     for (const raw of ['{"rangeDays":45}', 'junk', '{"rangeDays":"60"}']) {
-      assert.deepEqual(createStore(createMemoryStorage({ [PREFS_KEY]: raw })).loadPrefs(), { rangeDays: 30, lastBackup: null });
+      assert.deepEqual(createStore(createMemoryStorage({ [PREFS_KEY]: raw })).loadPrefs(), { rangeDays: 30, lastBackup: null, payday: null });
     }
   });
 
   it('survives blocked storage without throwing', () => {
-    assert.deepEqual(createStore(blockedStorage()).loadPrefs(), { rangeDays: 30, lastBackup: null });
+    assert.deepEqual(createStore(blockedStorage()).loadPrefs(), { rangeDays: 30, lastBackup: null, payday: null });
     assert.equal(createStore(blockedStorage()).savePrefs({ rangeDays: 60 }), false);
   });
+
+  it('P1 remembers a pay schedule next to the other preferences', () => {
+    const storage = createMemoryStorage();
+    const payday = { cadence: 'biweekly', nextPayday: '2026-12-12' };
+    createStore(storage).savePrefs({ rangeDays: 60, lastBackup: '2026-11-20', payday });
+    assert.deepEqual(createStore(storage).loadPrefs(), { rangeDays: 60, lastBackup: '2026-11-20', payday });
+  });
+
+  it('P1 saving one preference keeps the others that are already stored', () => {
+    const storage = createMemoryStorage();
+    const payday = { cadence: 'monthly', nextPayday: '2026-12-31' };
+    const store = createStore(storage);
+    store.savePrefs({ rangeDays: 30, lastBackup: '2026-11-20', payday });
+    store.savePrefs({ rangeDays: 90 });
+    assert.deepEqual(store.loadPrefs(), { rangeDays: 90, lastBackup: '2026-11-20', payday });
+    store.savePrefs({ lastBackup: '2026-12-01' });
+    assert.deepEqual(store.loadPrefs(), { rangeDays: 90, lastBackup: '2026-12-01', payday });
+  });
+
+  it('P1 saving a pay schedule keeps the range and the last backup', () => {
+    const storage = createMemoryStorage({ [PREFS_KEY]: '{"rangeDays":60,"lastBackup":"2026-11-20"}' });
+    const payday = { cadence: 'weekly', nextPayday: '2026-12-04' };
+    const store = createStore(storage);
+    store.savePrefs({ payday });
+    assert.deepEqual(store.loadPrefs(), { rangeDays: 60, lastBackup: '2026-11-20', payday });
+  });
+
+  it('P1 keeps a stored preference this version does not know about', () => {
+    const storage = createMemoryStorage({ [PREFS_KEY]: '{"rangeDays":60,"theme":"dark"}' });
+    createStore(storage).savePrefs({ rangeDays: 90 });
+    assert.deepEqual(JSON.parse(storage.getItem(PREFS_KEY)), { rangeDays: 90, theme: 'dark' });
+  });
+
+  const unreadablePaydays = [
+    ['an unknown cadence', { cadence: 'daily', nextPayday: '2026-12-12' }],
+    ['an impossible date', { cadence: 'weekly', nextPayday: '2026-02-30' }],
+    ['a missing date', { cadence: 'weekly' }],
+    ['text instead of an object', 'weekly'],
+  ];
+  for (const [label, payday] of unreadablePaydays) {
+    it(`P1 ignores a stored pay schedule with ${label}, and keeps the other preferences`, () => {
+      const raw = JSON.stringify({ rangeDays: 60, payday });
+      assert.deepEqual(createStore(createMemoryStorage({ [PREFS_KEY]: raw })).loadPrefs(), {
+        rangeDays: 60,
+        lastBackup: null,
+        payday: null,
+      });
+    });
+  }
 
   it('T1 remembers the date of the last backup next to the range, and ignores a bad date', () => {
     const storage = createMemoryStorage();
     createStore(storage).savePrefs({ rangeDays: 60, lastBackup: '2026-11-20' });
-    assert.deepEqual(createStore(storage).loadPrefs(), { rangeDays: 60, lastBackup: '2026-11-20' });
+    assert.deepEqual(createStore(storage).loadPrefs(), { rangeDays: 60, lastBackup: '2026-11-20', payday: null });
     for (const raw of ['{"lastBackup":"yesterday"}', '{"lastBackup":"2026-02-30"}', '{"lastBackup":5}']) {
       assert.equal(createStore(createMemoryStorage({ [PREFS_KEY]: raw })).loadPrefs().lastBackup, null);
     }

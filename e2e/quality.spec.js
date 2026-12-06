@@ -195,7 +195,7 @@ test.describe('safety', () => {
     const foreign = requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'));
     expect(foreign).toEqual([]);
     expect(requests.map((url) => new URL(url, origin).pathname).sort()).toEqual(
-      ['/', '/src/app.js', '/src/backup.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
+      ['/', '/src/app.js', '/src/backup.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/pay-view.js', '/src/paydays.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
     );
     expect(sockets).toEqual([]);
   });
@@ -210,12 +210,12 @@ test.describe('keyboard', () => {
     await expect(page.getByLabel('Name')).toBeFocused();
     await page.keyboard.type('Rent');
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Amount')).toBeFocused();
+    await expect(page.getByLabel('Amount', { exact: true })).toBeFocused();
     await page.keyboard.type('1800');
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('How often')).toBeFocused();
+    await expect(page.getByLabel('How often', { exact: true })).toBeFocused();
     await page.keyboard.press('y');
-    await expect(page.getByLabel('How often')).toHaveValue('yearly');
+    await expect(page.getByLabel('How often', { exact: true })).toHaveValue('yearly');
     await page.keyboard.press('Tab');
     await expect(page.getByLabel('Next due')).toBeFocused();
     await typeDateDigits(page, '2026-12-03', dateOrder);
@@ -226,7 +226,7 @@ test.describe('keyboard', () => {
     await expect(summary(page).total).toHaveText('$1,800.00');
     await expect(page.getByLabel('Name')).toBeFocused();
 
-    for (let presses = 0; presses < 10; presses += 1) {
+    for (let presses = 0; presses < 20; presses += 1) {
       if ((await page.evaluate(() => document.activeElement.getAttribute('aria-label'))) === 'Edit Rent') break;
       await page.keyboard.press('Tab');
     }

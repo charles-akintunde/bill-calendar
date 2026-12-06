@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addBill, createBillState, editBill, isBillsStorageKey, removeBill } from '../src/state.js';
+import { addBill, createBillState, editBill, isBillsStorageKey, removeBill, setPaidThrough } from '../src/state.js';
 import { STORAGE_KEY, createMemoryStorage, createStore } from '../src/store.js';
 
 const bill = (id, overrides = {}) => ({
@@ -297,5 +297,26 @@ describe('storage events', () => {
     assert.equal(isBillsStorageKey(null), true);
     assert.equal(isBillsStorageKey('bill-calendar:prefs:v1'), false);
     assert.equal(isBillsStorageKey('something-else'), false);
+  });
+});
+
+describe('amount varies and paid dates on a bill', () => {
+  it('E1 editing a bill without the amount varies flag removes the flag, and with it keeps it', () => {
+    const list = [bill('hydro', { amountVaries: true })];
+    assert.deepEqual(editBill('hydro', { name: 'Hydro' })(list), [bill('hydro', { name: 'Hydro' })]);
+    assert.deepEqual(editBill('hydro', { amountVaries: true })(list), list);
+  });
+
+  it('E1 editing a bill drops its paid date unless the edit supplies one', () => {
+    const list = [bill('rent', { paidThrough: '2026-12-03' })];
+    assert.deepEqual(editBill('rent', { name: 'Rent' })(list), [bill('rent', { name: 'Rent' })]);
+    assert.deepEqual(editBill('rent', { paidThrough: '2026-12-03' })(list), list);
+  });
+
+  it('E2 setPaidThrough sets and clears the paid date on one bill only', () => {
+    const list = [bill('rent'), bill('hydro')];
+    const paid = setPaidThrough('rent', '2026-12-03')(list);
+    assert.deepEqual(paid, [bill('rent', { paidThrough: '2026-12-03' }), bill('hydro')]);
+    assert.deepEqual(setPaidThrough('rent', undefined)(paid), list);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAmount, formatCents } from '../src/money.js';
+import { parseAmount, formatBillAmount, formatCents } from '../src/money.js';
 
 describe('parseAmount', () => {
   const accepted = [
@@ -92,5 +92,16 @@ describe('formatCents', () => {
     assert.equal(formatCents(120000), '$1,200.00');
     assert.equal(formatCents(0), '$0.00');
     assert.equal(formatCents(5), '$0.05');
+  });
+});
+
+describe('formatBillAmount', () => {
+  it('shows a fixed amount as plain money and an amount that changes each time as an estimate', () => {
+    assert.equal(formatBillAmount({ amountCents: 11245 }), '$112.45');
+    assert.equal(formatBillAmount({ amountCents: 11245, amountVaries: true }), 'about $112.45');
+  });
+
+  it('treats anything but true as a fixed amount', () => {
+    assert.equal(formatBillAmount({ amountCents: 11245, amountVaries: 'yes' }), '$112.45');
   });
 });

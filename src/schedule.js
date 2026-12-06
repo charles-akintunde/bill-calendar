@@ -60,7 +60,7 @@ function pad(value, width) {
   return String(value).padStart(width, '0');
 }
 
-function addMonths(anchorIso, months) {
+export function addMonths(anchorIso, months) {
   const { year, month, day } = parseDate(anchorIso);
   const total = year * 12 + (month - 1) + months;
   const targetYear = Math.floor(total / 12);
@@ -76,7 +76,7 @@ function dateAt(bill, index) {
     : addMonths(bill.nextDue, index * cadence.stepMonths);
 }
 
-function firstIndexOnOrAfter(bill, fromIso) {
+function indexOnOrAfter(bill, fromIso) {
   if (bill.nextDue >= fromIso) return 0;
   const cadence = CADENCES[bill.cadence];
   let index;
@@ -90,6 +90,11 @@ function firstIndexOnOrAfter(bill, fromIso) {
   }
   while (dateAt(bill, index) < fromIso) index += 1;
   return index;
+}
+
+function firstIndexOnOrAfter(bill, fromIso) {
+  const afterPaid = isValidDate(bill.paidThrough) ? addDays(bill.paidThrough, 1) : fromIso;
+  return indexOnOrAfter(bill, afterPaid > fromIso ? afterPaid : fromIso);
 }
 
 export function occurrences(bill, fromIso, toIso) {
@@ -187,9 +192,14 @@ export function monthTotals(bills, startKey, count = 12) {
       month,
       payments: entries.length,
       totalCents: entries.reduce((sum, entry) => sum + entry.bill.amountCents, 0),
+      hasEstimate: entries.some((entry) => entry.bill.amountVaries === true),
       largeBills: entries
         .filter((entry) => isNonMonthly(entry.bill))
-        .map((entry) => ({ name: entry.bill.name, amountCents: entry.bill.amountCents })),
+        .map((entry) => ({
+          name: entry.bill.name,
+          amountCents: entry.bill.amountCents,
+          ...(entry.bill.amountVaries === true && { amountVaries: true }),
+        })),
     };
   });
 }
@@ -213,6 +223,6 @@ export function editableDueDate(bill, todayIso) {
 
 export function lastDueOnOrBefore(bill, todayIso) {
   if (bill.nextDue > todayIso) return bill.nextDue;
-  const index = firstIndexOnOrAfter(bill, todayIso);
+  const index = indexOnOrAfter(bill, todayIso);
   return dateAt(bill, dateAt(bill, index) === todayIso ? index : index - 1);
 }

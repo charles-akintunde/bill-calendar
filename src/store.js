@@ -1,4 +1,5 @@
 import { CADENCES, RANGE_OPTIONS, WINDOW_DAYS, isValidDate } from './schedule.js';
+import { isValidPayday } from './paydays.js';
 
 export const STORAGE_KEY = 'bill-calendar:v1';
 export const BACKUP_KEY = 'bill-calendar:v1:backup';
@@ -66,6 +67,15 @@ function parseStored(raw) {
   return { bills, dropped, problem: dropped > 0 ? 'partial' : null };
 }
 
+function readStoredPrefs(storage) {
+  try {
+    const stored = JSON.parse(storage.getItem(PREFS_KEY) ?? 'null');
+    return stored !== null && typeof stored === 'object' && !Array.isArray(stored) ? stored : {};
+  } catch {
+    return {};
+  }
+}
+
 export function createStore(storage) {
   let rawToBackUp = null;
 
@@ -97,13 +107,14 @@ export function createStore(storage) {
     },
 
     loadPrefs() {
-      const defaults = { rangeDays: WINDOW_DAYS, lastBackup: null };
+      const defaults = { rangeDays: WINDOW_DAYS, lastBackup: null, payday: null };
       if (!storage) return defaults;
       try {
         const prefs = JSON.parse(storage.getItem(PREFS_KEY) ?? 'null');
         return {
           rangeDays: RANGE_OPTIONS.includes(prefs?.rangeDays) ? prefs.rangeDays : defaults.rangeDays,
           lastBackup: isValidDate(prefs?.lastBackup) ? prefs.lastBackup : null,
+          payday: isValidPayday(prefs?.payday) ? { cadence: prefs.payday.cadence, nextPayday: prefs.payday.nextPayday } : null,
         };
       } catch {
         return defaults;
@@ -113,7 +124,7 @@ export function createStore(storage) {
     savePrefs(prefs) {
       if (!storage) return false;
       try {
-        storage.setItem(PREFS_KEY, JSON.stringify(prefs));
+        storage.setItem(PREFS_KEY, JSON.stringify({ ...readStoredPrefs(storage), ...prefs }));
         return true;
       } catch {
         return false;

@@ -12,7 +12,8 @@ import {
 } from './helpers.js';
 
 const HEADER = 'Name,Amount,How often,Next due,Monthly share';
-const TEMPLATE_HEADER = 'Name,Amount,How often,Next due';
+const EXPORT_HEADER = `${HEADER},Amount varies`;
+const TEMPLATE_HEADER = 'Name,Amount,How often,Next due,Amount varies';
 const readStored = (page) => page.evaluate((key) => window.localStorage.getItem(key), STORAGE_KEY);
 const storedBills = async (page) => JSON.parse(await readStored(page)).bills;
 const billRows = (page) => page.getByTestId('bills-list').locator('li');
@@ -192,28 +193,28 @@ test.describe('backup', () => {
 });
 
 test.describe('spreadsheet', () => {
-  test('V1 Export CSV downloads a UTF-8 file with a byte order mark, the five columns and plain numbers', async ({ page }) => {
+  test('V1 Export CSV downloads a UTF-8 file with a byte order mark, the six columns and plain numbers', async ({ page }) => {
     await openApp(page, { seed: [{ ...rent, name: 'Hydro-Québec, "main"' }, SEVEN_BILLS[5]] });
     const file = await downloadFrom(page, page.getByRole('button', { name: 'Export CSV' }));
 
     expect(file.name).toBe('bill-calendar-2026-12-01.csv');
     expect([...file.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(file.text.replace(/^﻿/, '').split('\r\n')).toEqual([
-      HEADER,
-      '"Hydro-Québec, ""main""",1800.00,Monthly,2026-12-03,1800.00',
-      'Car insurance,1440.00,Yearly,2027-03-15,120.00',
+      EXPORT_HEADER,
+      '"Hydro-Québec, ""main""",1800.00,Monthly,2026-12-03,1800.00,',
+      'Car insurance,1440.00,Yearly,2027-03-15,120.00,',
       '',
     ]);
   });
 
-  test('V6 Download CSV template gives only the four columns people fill in, and two example rows', async ({ page }) => {
+  test('V6 Download CSV template gives only the columns people fill in, and three example rows', async ({ page }) => {
     await openApp(page);
     await openCsvHelp(page);
     const file = await downloadFrom(page, page.getByRole('button', { name: 'Download CSV template' }));
     expect(file.name).toBe('bill-calendar-template.csv');
     const lines = file.text.replace(/^﻿/, '').trimEnd().split('\r\n');
     expect(lines[0]).toBe(TEMPLATE_HEADER);
-    expect(lines).toHaveLength(3);
+    expect(lines).toHaveLength(4);
   });
 
   test('V4 Import CSV shows the rows to add and the rejected rows with reasons, and saves nothing until Confirm', async ({ page }) => {
@@ -625,7 +626,7 @@ test.describe('without JavaScript', () => {
     await expect(page.locator('noscript p')).toBeVisible();
     await expect(page.locator('noscript p')).toContainText('Bill Calendar needs JavaScript to run.');
     await expect(page.locator('#bill-fieldset')).toHaveAttribute('disabled', '');
-    for (const label of ['Name', 'Amount', 'How often', 'Next due']) await expect(page.getByLabel(label)).toBeDisabled();
+    for (const label of ['Name', 'Amount', 'How often', 'Next due']) await expect(page.getByLabel(label, { exact: true })).toBeDisabled();
     await expect(page.locator('#submit-button')).toBeDisabled();
 
     await page.locator('#name').fill('Secret rent', { force: true }).catch(() => {});

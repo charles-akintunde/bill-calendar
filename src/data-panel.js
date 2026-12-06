@@ -1,5 +1,5 @@
 import { CADENCES, daysBetween } from './schedule.js';
-import { formatCents } from './money.js';
+import { formatBillAmount } from './money.js';
 import { backupFileName, buildBackup, parseBackup } from './backup.js';
 import { csvTemplate, importCsv, toCsv } from './csv.js';
 import { withFreshIds, withoutDuplicates } from './dedupe.js';
@@ -127,7 +127,7 @@ export function mountDataPanel({ doc, state, today, commit, makeId, getLastBacku
       name.dir = 'auto';
       item.append(
         name,
-        element('span', 'money import-amount', formatCents(bill.amountCents)),
+        element('span', 'money import-amount', formatBillAmount(bill)),
         element('span', 'import-meta', `${CADENCES[bill.cadence].label}, next due ${formatDay(bill.nextDue, todayIso, { withYear: true })}`),
       );
       addList.append(item);

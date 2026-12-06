@@ -1,6 +1,6 @@
-import { CADENCES, compareByDateThenName, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
-import { formatCents } from './money.js';
-import { element, formatDay, plural, relativeDay } from './format.js';
+import { CADENCES, compareByDateThenName, isNonMonthly, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
+import { formatBillAmount, formatCents, formatEstimate, isEstimate } from './money.js';
+import { element, formatDay, paidButton, plural, relativeDay } from './format.js';
 
 function nameSpan(className, name) {
   const span = element('span', className, name);
@@ -25,7 +25,8 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
     nextDate.textContent = formatDay(summary.next.date, todayIso);
     nextDate.dataset.date = summary.next.date;
     const inTotal = names.length > 1 ? ' in total' : '';
-    nextDetail.textContent = `${joinNames(names)}, ${formatCents(totalCents)}${inTotal}. Due ${relativeDay(summary.next.date, todayIso)}.`;
+    const total = formatEstimate(totalCents, summary.next.bills.some(isEstimate));
+    nextDetail.textContent = `${joinNames(names)}, ${total}${inTotal}. Due ${relativeDay(summary.next.date, todayIso)}.`;
   } else {
     nextDate.textContent = 'Nothing yet';
     delete nextDate.dataset.date;
@@ -34,8 +35,9 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
 
   byTestId('total-due-label').textContent = `Due in the next ${rangeDays} days`;
   byTestId('total-due').textContent = formatCents(summary.totalDueCents);
+  const estimateNote = summary.upcoming.some((entry) => isEstimate(entry.bill)) ? ' Includes estimates.' : '';
   byTestId('total-due-detail').textContent = summary.upcoming.length
-    ? `${plural(summary.upcoming.length, 'payment')} through ${formatDay(summary.windowEnd, todayIso)}.`
+    ? `${plural(summary.upcoming.length, 'payment')} through ${formatDay(summary.windowEnd, todayIso)}.${estimateNote}`
     : `Nothing is due in the next ${rangeDays} days.`;
 
   const setAside = nonMonthlySetAside(bills);
@@ -43,11 +45,11 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
   byTestId('set-aside-detail').textContent = !bills.length
     ? 'Add bills to see how much to set aside.'
     : setAside.count
-      ? `For ${plural(setAside.count, 'bill')} that ${setAside.count === 1 ? "doesn't" : "don't"} come every month.`
+      ? `For ${plural(setAside.count, 'bill')} that ${setAside.count === 1 ? "doesn't" : "don't"} come every month.${bills.filter(isNonMonthly).some(isEstimate) ? ' Includes estimates.' : ''}`
       : 'All your bills come monthly or more often.';
   const allBills = byTestId('set-aside-large');
   allBills.hidden = bills.length === 0;
-  allBills.textContent = `All bills: ${formatCents(summary.setAsideCents)} a month`;
+  allBills.textContent = `All bills: ${formatEstimate(summary.setAsideCents, bills.some(isEstimate))} a month`;
 
   return summary;
 }
@@ -66,7 +68,8 @@ export function renderUpcoming({ doc, summary, todayIso, rangeDays }) {
     item.dataset.date = date;
     const when = element('div', 'upcoming-when');
     when.append(element('span', 'upcoming-date', formatDay(date, todayIso)), element('span', 'upcoming-relative', relativeDay(date, todayIso)));
-    item.append(when, nameSpan('upcoming-name', bill.name), element('span', 'money', formatCents(bill.amountCents)));
+    item.append(when, nameSpan('upcoming-name', bill.name), element('span', 'money', formatBillAmount(bill)));
+    if (date === nextDue(bill, todayIso)) item.append(paidButton({ bill, date, todayIso }));
     list.append(item);
   }
 }
@@ -82,13 +85,13 @@ export function renderBillRows({ doc, bills, todayIso }) {
 
     const name = nameSpan('bill-name', bill.name);
 
-    const amount = element('span', 'money bill-amount', formatCents(bill.amountCents));
+    const amount = element('span', 'money bill-amount', formatBillAmount(bill));
     amount.dataset.testid = 'bill-amount';
 
     const share = element('span', 'bill-share');
     const formula = CADENCES[bill.cadence].formula;
-    if (formula) share.append(element('span', 'bill-formula money', `${formatCents(bill.amountCents)} ${formula} = `));
-    const shareAmount = element('span', 'money', formatCents(monthlyEquivalent(bill)));
+    if (formula) share.append(element('span', 'bill-formula money', `${formatBillAmount(bill)} ${formula} = `));
+    const shareAmount = element('span', 'money', formatEstimate(monthlyEquivalent(bill), isEstimate(bill)));
     shareAmount.dataset.testid = 'monthly-share';
     share.append(shareAmount, ' a month');
 

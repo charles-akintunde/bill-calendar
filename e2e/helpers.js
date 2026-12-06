@@ -68,8 +68,8 @@ export async function addBill(page, { name, amount, cadence = 'Monthly', nextDue
   const toggle = page.locator('#add-toggle');
   if (await toggle.isVisible()) await toggle.click();
   await page.getByLabel('Name').fill(name);
-  await page.getByLabel('Amount').fill(amount);
-  await page.getByLabel('How often').selectOption({ label: cadence });
+  await page.getByLabel('Amount', { exact: true }).fill(amount);
+  await page.getByLabel('How often', { exact: true }).selectOption({ label: cadence });
   await page.getByLabel('Next due').fill(nextDue);
   await page.getByRole('button', { name: 'Add bill' }).click();
 }

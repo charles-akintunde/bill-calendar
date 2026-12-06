@@ -4,7 +4,18 @@ import { STORAGE_KEY } from './store.js';
 export const addBill = (bill) => (list) => (list.some((existing) => existing.id === bill.id) ? list : [...list, bill]);
 
 export const editBill = (id, fields) => (list) =>
-  list.map((existing) => (existing.id === id ? { ...existing, ...fields } : existing));
+  list.map((existing) => {
+    if (existing.id !== id) return existing;
+    const { amountVaries, paidThrough, ...kept } = existing;
+    return { ...kept, ...fields };
+  });
+
+export const setPaidThrough = (id, date) => (list) =>
+  list.map((existing) => {
+    if (existing.id !== id) return existing;
+    const { paidThrough, ...kept } = existing;
+    return date ? { ...kept, paidThrough: date } : kept;
+  });
 
 export const removeBill = (id) => (list) => list.filter((existing) => existing.id !== id);
 
