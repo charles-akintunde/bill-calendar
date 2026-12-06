@@ -5,6 +5,7 @@ import {
   isValidDate,
   monthlyEquivalent,
   nextDue,
+  nonMonthlySetAside,
   occurrences,
   summarize,
   windowEnd,
@@ -242,5 +243,26 @@ describe('summarize', () => {
     const summary = summarize([yearly], today);
     assert.equal(summary.next.date, '2027-03-15');
     assert.equal(summary.totalDueCents, 0);
+  });
+});
+
+describe('nonMonthlySetAside', () => {
+  const bill = (overrides) => ({ id: 'b1', name: 'Bill', amountCents: 1000, cadence: 'monthly', nextDue: '2026-12-03', ...overrides });
+
+  it('counts only bills that come less often than monthly, so weekly and every 2 weeks bills stay out', () => {
+    const bills = [
+      bill({ id: '1', cadence: 'monthly', amountCents: 180000 }),
+      bill({ id: '2', cadence: 'weekly', amountCents: 1000 }),
+      bill({ id: '3', cadence: 'biweekly', amountCents: 10000 }),
+      bill({ id: '4', cadence: 'yearly', amountCents: 144000 }),
+      bill({ id: '5', cadence: 'quarterly', amountCents: 9000 }),
+      bill({ id: '6', cadence: 'every2months', amountCents: 8850 }),
+    ];
+    assert.deepEqual(nonMonthlySetAside(bills), { count: 3, cents: 12000 + 3000 + 4425 });
+  });
+
+  it('is zero for no bills and for only monthly or more frequent bills', () => {
+    assert.deepEqual(nonMonthlySetAside([]), { count: 0, cents: 0 });
+    assert.deepEqual(nonMonthlySetAside([bill({ cadence: 'weekly' }), bill({ id: '2' })]), { count: 0, cents: 0 });
   });
 });

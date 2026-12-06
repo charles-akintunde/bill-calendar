@@ -20,7 +20,7 @@ test.describe('review fixes', () => {
       await expect(rows(tab)).toHaveCount(2);
       expect((await storedBills(tab)).map((bill) => bill.name).sort()).toEqual(['Hydro', 'Rent']);
     }
-    await expect(summary(tabA).setAside).toHaveText('$1,910.00');
+    await expect(summary(tabA).setAsideAll).toHaveText('All bills: $1,910.00 a month');
   });
 
   test('F1 deleting in one tab is picked up by the other tab without a reload', async ({ context }) => {
@@ -38,7 +38,7 @@ test.describe('review fixes', () => {
     await tabA.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
 
     await expect(rows(tabB)).toHaveCount(1);
-    await expect(summary(tabB).setAside).toHaveText('$110.00');
+    await expect(summary(tabB).setAsideAll).toHaveText('All bills: $110.00 a month');
   });
 
   test('F2 a monthly bill entered as 2025-01-31 edits with its real next date 2026-12-31', async ({ page }) => {
@@ -113,7 +113,7 @@ test.describe('review fixes', () => {
     await expect(page.locator('.upcoming-relative')).toHaveText('today');
   });
 
-  test('C4 U1 the set aside card has its own line for every bill not paid monthly', async ({ page }) => {
+  test('C4 U1 the set aside card counts only bills that do not come every month, and shows all bills on a smaller line', async ({ page }) => {
     await openApp(page, {
       seed: makeBills(
         { name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' },
@@ -123,13 +123,16 @@ test.describe('review fixes', () => {
       ),
     });
 
-    await expect(page.getByTestId('set-aside-large')).toHaveText('Bills not paid monthly: $158.25 a month');
-    await expect(summary(page).setAside).toHaveText('$1,958.25');
+    await expect(summary(page).setAside).toHaveText('$158.25');
+    await expect(summary(page).setAsideDetail).toHaveText("For 3 bills that don't come every month.");
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $1,958.25 a month');
   });
 
-  test('C4 the line is hidden when every bill is monthly or more frequent', async ({ page }) => {
+  test('C4 with only monthly bills the set aside card shows zero and says every bill comes monthly or more often', async ({ page }) => {
     await openApp(page, { seed: makeBills({ name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' }) });
-    await expect(page.getByTestId('set-aside-large')).toBeHidden();
+    await expect(summary(page).setAside).toHaveText('$0.00');
+    await expect(summary(page).setAsideDetail).toHaveText('All your bills come monthly or more often.');
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $1,800.00 a month');
   });
 
   test('F7 two bills due on the same date show both names and the combined amount', async ({ page }) => {
@@ -174,7 +177,7 @@ test.describe('review fixes', () => {
     await expect(page.getByTestId('bill-amount').filter({ hasText: '$12.00' })).toHaveCount(1);
   });
 
-  test('U1 the not paid monthly line counts weekly, every 2 months and yearly bills: 47.67 + 44.25 + 118.33', async ({ page }) => {
+  test('U1 weekly bills stay out of the set aside figure, every 2 months and yearly bills count: 44.25 + 118.33', async ({ page }) => {
     await openApp(page, {
       seed: makeBills(
         { name: 'Rent', amountCents: 180000, nextDue: '2026-12-03' },
@@ -183,7 +186,9 @@ test.describe('review fixes', () => {
         { name: 'Insurance', amountCents: 142000, cadence: 'yearly', nextDue: '2027-03-15' },
       ),
     });
-    await expect(page.getByTestId('set-aside-large')).toHaveText('Bills not paid monthly: $210.25 a month');
+    await expect(summary(page).setAside).toHaveText('$162.58');
+    await expect(summary(page).setAsideDetail).toHaveText("For 2 bills that don't come every month.");
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $2,010.25 a month');
   });
 
   test('F9 a page left open across midnight updates today and the summary within a minute', async ({ page }) => {

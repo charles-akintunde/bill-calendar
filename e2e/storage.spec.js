@@ -12,7 +12,7 @@ test.describe('storage', () => {
     await page.reload();
 
     await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(2);
-    await expect(summary(page).setAside).toHaveText('$1,920.00');
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $1,920.00 a month');
     await expect(page.getByRole('heading', { name: 'No bills yet' })).toBeHidden();
   });
 

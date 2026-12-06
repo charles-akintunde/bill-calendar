@@ -6,6 +6,7 @@ import {
   chooseFile,
   downloadFrom,
   openApp,
+  openCsvHelp,
   seedPrefs,
   summary,
 } from './helpers.js';
@@ -207,6 +208,7 @@ test.describe('spreadsheet', () => {
 
   test('V6 Download CSV template gives only the four columns people fill in, and two example rows', async ({ page }) => {
     await openApp(page);
+    await openCsvHelp(page);
     const file = await downloadFrom(page, page.getByRole('button', { name: 'Download CSV template' }));
     expect(file.name).toBe('bill-calendar-template.csv');
     const lines = file.text.replace(/^﻿/, '').trimEnd().split('\r\n');
@@ -302,6 +304,7 @@ test.describe('spreadsheet', () => {
       await expect(page.getByRole('button', { name })).toBeDisabled();
       await expect(page.getByRole('button', { name })).toHaveAccessibleDescription('Add a bill first, so there is something to export.');
     }
+    await openCsvHelp(page);
     for (const name of ['Restore from backup', 'Import CSV', 'Download CSV template']) {
       await expect(page.getByRole('button', { name })).toBeEnabled();
     }
@@ -357,6 +360,7 @@ test.describe('calendar file', () => {
   test('I4 K3 the panel says to use a separate calendar, how to update, to avoid shared calendars, and that some apps ignore reminders', async ({ page }) => {
     await openApp(page, { seed: [rent] });
     const group = page.locator('.data-group', { has: page.getByRole('heading', { name: 'Calendar app' }) });
+    await group.getByText('About the calendar file').click();
     await expect(group).toContainText('Import it into a separate calendar.');
     await expect(group).toContainText('To update later, delete that calendar and import again.');
     await expect(group).toContainText('Event titles include amounts, so avoid shared calendars.');
@@ -417,6 +421,7 @@ test.describe('trust', () => {
 
     const backup = await downloadFrom(page, page.getByRole('button', { name: 'Download backup' }));
     const csv = await downloadFrom(page, page.getByRole('button', { name: 'Export CSV' }));
+    await openCsvHelp(page);
     await downloadFrom(page, page.getByRole('button', { name: 'Download CSV template' }));
     await downloadFrom(page, page.getByRole('button', { name: 'Add to my calendar' }));
     await chooseFile(page, 'backup-file', backup.name, backup.text);

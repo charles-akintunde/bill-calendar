@@ -11,7 +11,8 @@ import {
 } from './schedule.js';
 import { formatCents, parseAmount } from './money.js';
 import { PREFS_KEY, createStore, getBrowserStorage } from './store.js';
-import { addBill, createBillState, editBill, isBillsStorageKey, removeBill } from './state.js';
+import { addBill, createBillState, editBill, isBillsStorageKey, removeBill, removeExampleBills } from './state.js';
+import { exampleBills, isExampleBill } from './examples.js';
 import { element, formatDay, formatMonth, plural, setText } from './format.js';
 import { renderDayDetail, renderMonthGrid, renderYear } from './calendar.js';
 import { renderBillRows, renderSummaryCards, renderUpcoming } from './list.js';
@@ -167,6 +168,8 @@ export function mountApp(doc, { store, today }) {
     renderBillRows({ doc, bills, todayIso });
     const empty = bills.length === 0;
     byId('empty-state').hidden = !empty;
+    byId('intro').hidden = !empty;
+    byId('example-notice').hidden = !bills.some(isExampleBill);
     byId('views').hidden = empty;
     renderAddPanel();
     renderTabs();
@@ -331,6 +334,20 @@ export function mountApp(doc, { store, today }) {
     pendingDelete = null;
     if (confirmed || !trigger.isConnected) byId('bills-title').focus();
     else trigger.focus();
+  });
+
+  byId('empty-example').addEventListener('click', () => {
+    const todayIso = today();
+    commit((list) => exampleBills(todayIso).reduce((all, bill) => addBill(bill)(all), list));
+    announce('Added 8 example bills.');
+    byId('example-remove').focus();
+  });
+
+  byId('example-remove').addEventListener('click', () => {
+    commit(removeExampleBills());
+    announce('Removed the example bills.');
+    if (state.bills().length === 0) byId('empty-example').focus();
+    else byId('bills-title').focus();
   });
 
   form.addEventListener('submit', (event) => {

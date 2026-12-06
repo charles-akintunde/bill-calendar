@@ -208,9 +208,9 @@ test.describe('coming up range', () => {
 
   test('C5 the set aside card does not change with the range', async ({ page }) => {
     await openApp(page, { seed: weekly });
-    const before = await summary(page).setAside.innerText();
+    const before = await summary(page).setAsideAll.innerText();
     await page.getByRole('radio', { name: '90 days' }).check();
-    await expect(summary(page).setAside).toHaveText(before);
+    await expect(summary(page).setAsideAll).toHaveText(before);
   });
 
   test('C5 the range can be changed with the keyboard', async ({ page }) => {

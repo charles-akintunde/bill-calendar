@@ -7,6 +7,7 @@ import {
   detectDateOrder,
   expectNoHorizontalScroll,
   openApp,
+  openCsvHelp,
   SEVEN_BILLS,
   summary,
   typeDateDigits,
@@ -194,7 +195,7 @@ test.describe('safety', () => {
     const foreign = requests.filter((url) => !url.startsWith(origin) && !url.startsWith('data:'));
     expect(foreign).toEqual([]);
     expect(requests.map((url) => new URL(url, origin).pathname).sort()).toEqual(
-      ['/', '/src/app.js', '/src/backup.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
+      ['/', '/src/app.js', '/src/backup.js', '/src/calendar.js', '/src/csv.js', '/src/data-panel.js', '/src/dedupe.js', '/src/examples.js', '/src/files.js', '/src/format.js', '/src/ics.js', '/src/list.js', '/src/money.js', '/src/schedule.js', '/src/state.js', '/src/store.js', '/styles.css'].sort(),
     );
     expect(sockets).toEqual([]);
   });
@@ -309,6 +310,7 @@ test.describe('phone layout', () => {
 
   test('T4 the Your data panel and the import preview fit at 375px', async ({ page }) => {
     await openApp(page, { seed: SEVEN_BILLS });
+    await openCsvHelp(page);
     await expectNoHorizontalScroll(page);
     const panel = await page.locator('#data-panel').boundingBox();
     expect(panel.x).toBeGreaterThanOrEqual(0);
@@ -383,6 +385,7 @@ for (const scheme of ['light', 'dark']) {
       await expect(page.locator('.data-message.is-problem:not([hidden])')).toBeVisible();
       expectReadable(await contrastReport(page, [{ selector: '.data-message:not([hidden])' }]), `${scheme} data panel problem`);
 
+      await openCsvHelp(page);
       await downloadFrom(page, page.getByRole('button', { name: 'Download CSV template' }));
       await expect(page.locator('.data-message:not([hidden])')).not.toHaveClass(/is-problem/);
       expectReadable(await contrastReport(page, [{ selector: '.data-message:not([hidden])' }]), `${scheme} data panel message`);

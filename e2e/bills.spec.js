@@ -57,7 +57,8 @@ test.describe('summary and list', () => {
     await expect(summary(page).nextDate).toHaveAttribute('data-date', '2026-12-03');
     await expect(summary(page).nextDetail).toContainText('Rent');
     await expect(summary(page).total).toHaveText('$1,816.49');
-    await expect(summary(page).setAside).toHaveText('$1,936.49');
+    await expect(summary(page).setAside).toHaveText('$120.00');
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $1,936.49 a month');
   });
 
   test('S15 a weekly bill is counted and listed at every occurrence in 30 days', async ({ page }) => {
@@ -101,8 +102,9 @@ test.describe('summary and list', () => {
     const shown = await page.getByTestId('monthly-share').allTextContents();
     expect(shown).toEqual(expect.arrayContaining(['$43.33', '$216.67', '$8.33', '$30.00']));
     const sum = shown.map(toCents).reduce((a, b) => a + b, 0);
-    expect(toCents(await summary(page).setAside.innerText())).toBe(sum);
-    await expect(summary(page).setAside).toHaveText('$298.33');
+    expect(toCents(await summary(page).setAsideAll.innerText())).toBe(sum);
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $298.33 a month');
+    await expect(summary(page).setAside).toHaveText('$38.33');
   });
 
   test('S8 a due date in the past rolls forward to the next one on or after today', async ({ page }) => {
@@ -128,7 +130,7 @@ test.describe('editing and deleting', () => {
     await page.getByRole('button', { name: 'Save changes' }).click();
 
     await expect(summary(page).total).toHaveText('$1,900.50');
-    await expect(summary(page).setAside).toHaveText('$1,900.50');
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $1,900.50 a month');
     await expect(page.getByTestId('bill-amount')).toHaveText('$1,900.50');
     await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Add a bill' })).toBeVisible();
@@ -170,7 +172,7 @@ test.describe('editing and deleting', () => {
     await expect(page.getByTestId('bills-list').locator('li')).toHaveCount(1);
     await expect(page.getByText('Rent', { exact: true })).toHaveCount(0);
     await expect(summary(page).total).toHaveText('$16.49');
-    await expect(summary(page).setAside).toHaveText('$16.49');
+    await expect(summary(page).setAsideAll).toHaveText('All bills: $16.49 a month');
     expect(nativeDialogs).toEqual([]);
   });
 

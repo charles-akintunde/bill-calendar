@@ -110,6 +110,11 @@ export function monthlyEquivalent(bill) {
   return Math.floor((2 * bill.amountCents * perYear + 12) / 24);
 }
 
+export function nonMonthlySetAside(bills) {
+  const nonMonthly = bills.filter(isNonMonthly);
+  return { count: nonMonthly.length, cents: nonMonthly.reduce((sum, bill) => sum + monthlyEquivalent(bill), 0) };
+}
+
 export function compareByDateThenName(a, b) {
   if (a.date !== b.date) return a.date < b.date ? -1 : 1;
   const byName = a.bill.name.localeCompare(b.bill.name, 'en', { sensitivity: 'base' });

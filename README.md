@@ -29,6 +29,7 @@ First time only: `npx playwright install chromium`.
 - `src/schedule.js`: pure date and money math on `YYYY-MM-DD` strings in UTC. No DOM, no storage.
 - `src/store.js`: versioned localStorage with safe handling of corrupt or blocked storage, plus an in-memory fake.
 - `src/backup.js`, `src/csv.js`, `src/ics.js`, `src/dedupe.js`: pure text in, text out for the JSON backup, the CSV export and import, the calendar file and the "already present" rule. No DOM.
+- `src/examples.js`: the made-up bills for the empty state, dated relative to today.
 - `src/data-panel.js`, `src/files.js`: the "Your data" panel, the import preview and the file download helper.
 - `src/app.js`: wires the page. User text is only ever set with `textContent`.
 
@@ -45,7 +46,9 @@ Bills are stored in this browser's localStorage, which belongs to the whole orig
 
 ## Rules worth knowing
 
-- Money is integer cents. The monthly set-aside total is the sum of each bill's rounded monthly figure, so the cards always match the list.
+- Money is integer cents. Each bill's monthly figure is rounded, and every total is a sum of those rounded figures, so the cards always match the list.
+- "Set aside each month" counts only bills that come less often than monthly (every 2 months, quarterly, every 6 months, yearly), the same rule the 12 month view uses. Weekly and every 2 weeks bills are left out of that figure, and the smaller "All bills" line shows the monthly share of everything.
+- "Try with example bills" adds 8 made-up bills whose ids start with `example-`. "Remove example bills" deletes only those; every other bill is kept.
 - A monthly, quarterly or yearly bill keeps its original day: 31 Jan, 28 Feb, 31 Mar. A yearly bill on 29 Feb falls on 28 Feb in non-leap years.
 - A due date in the past rolls forward to the first date on or after today.
 - "Next 30 days" is today through today plus 29.

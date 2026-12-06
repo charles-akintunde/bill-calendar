@@ -27,12 +27,17 @@
     <header class="site-header">
       <h1>Bill Calendar</h1>
       <p class="tagline">Free. No sign-up. Your bills stay in this browser.</p>
+      <p class="intro" id="intro">Add your bills once. See what is due next, what goes out in the next 30 days, and how much to put aside for the yearly ones.</p>
     </header>
 
     <noscript><p class="notice">Bill Calendar needs JavaScript to run. Turn it on for this page to add and see your bills.</p></noscript>
 
     <div id="notice" class="notice" role="status" hidden></div>
     <div id="flash" class="notice notice-info" role="status" hidden></div>
+    <div id="example-notice" class="notice notice-info example-notice" hidden>
+      <p>These are example bills, not yours. Edit or delete them like any other, or clear them all at once.</p>
+      <button type="button" class="btn btn-quiet btn-small" id="example-remove">Remove example bills</button>
+    </div>
 
     <main>
       <section class="summary" aria-labelledby="summary-title">
@@ -99,7 +104,10 @@
       <section class="panel empty" id="empty-state" aria-labelledby="empty-title" hidden>
         <h2 id="empty-title">No bills yet</h2>
         <p>Add your first bill above, with its name, amount, how often it repeats and when it is next due, and your answers appear at the top. Already have a backup or a spreadsheet? Use Your data below.</p>
-        <button type="button" class="btn btn-quiet" id="empty-import">Import from a spreadsheet</button>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-primary" id="empty-example">Try with example bills</button>
+          <button type="button" class="btn btn-quiet" id="empty-import">Import from a spreadsheet</button>
+        </div>
       </section>
 
       <div id="views">
@@ -184,7 +192,6 @@
         <div class="data-groups">
           <section class="data-group" aria-labelledby="backup-title">
             <h3 id="backup-title">Backup</h3>
-            <p class="data-hint">One file with all your bills. Keep it somewhere outside this browser.</p>
             <div class="data-actions">
               <button type="button" class="btn btn-primary" id="backup-download">Download backup</button>
               <button type="button" class="btn btn-quiet" id="backup-restore">Restore from backup</button>
@@ -194,32 +201,31 @@
 
           <section class="data-group" aria-labelledby="csv-title">
             <h3 id="csv-title">Spreadsheet</h3>
-            <ol class="data-steps">
-              <li>
-                <p>Download the template.</p>
-                <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
-              </li>
-              <li>
-                <p>Fill in one row per bill. For How often, write Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months or Yearly. Save it as CSV.</p>
-              </li>
-              <li>
-                <p>Import it. You see every row before anything is added.</p>
-                <button type="button" class="btn btn-quiet" id="csv-import">Import CSV</button>
-              </li>
-            </ol>
-            <p class="data-message" id="csv-message" hidden></p>
-            <p class="data-hint data-hint-after">Your own sheet works too if it has columns for Name, Amount, How often and Next due. Bill, Cost, Frequency or Due date also work, and extra columns are ignored.</p>
-            <div class="data-export">
-              <p class="data-hint">Already added bills here? Take them to a spreadsheet.</p>
-              <div class="data-actions">
-                <button type="button" class="btn btn-quiet" id="csv-export">Export CSV</button>
-              </div>
+            <div class="data-actions">
+              <button type="button" class="btn btn-quiet" id="csv-import">Import CSV</button>
+              <button type="button" class="btn btn-quiet" id="csv-export">Export CSV</button>
             </div>
+            <p class="data-message" id="csv-message" hidden></p>
+            <details class="data-details" id="csv-details">
+              <summary>How to import a spreadsheet</summary>
+              <ol class="data-steps">
+                <li>
+                  <p>Download the template.</p>
+                  <button type="button" class="btn btn-quiet" id="csv-template">Download CSV template</button>
+                </li>
+                <li>
+                  <p>Fill in one row per bill. For How often, write Weekly, Every 2 weeks, Monthly, Every 2 months, Quarterly, Every 6 months or Yearly. Save it as CSV.</p>
+                </li>
+                <li>
+                  <p>Choose Import CSV. You see every row before anything is added.</p>
+                </li>
+              </ol>
+              <p class="data-hint">Your own sheet works too if it has columns for Name, Amount, How often and Next due. Bill, Cost, Frequency or Due date also work, and extra columns are ignored.</p>
+            </details>
           </section>
 
           <section class="data-group" aria-labelledby="calendar-title">
             <h3 id="calendar-title">Calendar app</h3>
-            <p class="data-hint">Import it into a separate calendar. To update later, delete that calendar and import again. Event titles include amounts, so avoid shared calendars. Some calendar apps ignore reminders in imported files.</p>
             <div class="data-actions">
               <div class="field field-reminder">
                 <label for="reminder-days">Reminder</label>
@@ -228,6 +234,10 @@
               <button type="button" class="btn btn-quiet" id="ics-export">Add to my calendar</button>
             </div>
             <p class="data-message" id="calendar-message" hidden></p>
+            <details class="data-details">
+              <summary>About the calendar file</summary>
+              <p class="data-hint">Import it into a separate calendar. To update later, delete that calendar and import again. Event titles include amounts, so avoid shared calendars. Some calendar apps ignore reminders in imported files.</p>
+            </details>
           </section>
         </div>
 

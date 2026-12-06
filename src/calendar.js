@@ -31,6 +31,7 @@ function buildDayCell({ date, entries, todayIso, selectedDate }) {
     cell.classList.add('is-today');
     cell.setAttribute('aria-current', 'date');
   }
+  if (date < todayIso && date.slice(0, 7) === todayIso.slice(0, 7)) cell.classList.add('is-past');
   const number = element('span', 'day-number', String(Number(date.slice(8))));
 
   if (!entries) {

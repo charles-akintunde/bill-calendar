@@ -240,6 +240,7 @@ export function mountDataPanel({ doc, state, today, commit, makeId, getLastBacku
 
   byId('csv-import').addEventListener('click', () => byId('csv-file').click());
   byId('empty-import').addEventListener('click', () => {
+    byId('csv-details').open = true;
     byId('csv-title').closest('section').scrollIntoView({ block: 'center' });
     byId('csv-import').focus({ preventScroll: true });
   });

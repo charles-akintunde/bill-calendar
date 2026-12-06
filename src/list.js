@@ -1,4 +1,4 @@
-import { CADENCES, compareByDateThenName, monthlyEquivalent, nextDue, summarize } from './schedule.js';
+import { CADENCES, compareByDateThenName, monthlyEquivalent, nextDue, nonMonthlySetAside, summarize } from './schedule.js';
 import { formatCents } from './money.js';
 import { element, formatDay, plural, relativeDay } from './format.js';
 
@@ -38,16 +38,16 @@ export function renderSummaryCards({ doc, bills, todayIso, rangeDays }) {
     ? `${plural(summary.upcoming.length, 'payment')} through ${formatDay(summary.windowEnd, todayIso)}.`
     : `Nothing is due in the next ${rangeDays} days.`;
 
-  const nonMonthly = bills.filter((bill) => bill.cadence !== 'monthly');
-  const nonMonthlyCents = nonMonthly.reduce((sum, bill) => sum + monthlyEquivalent(bill), 0);
-  const large = byTestId('set-aside-large');
-  large.hidden = nonMonthly.length === 0;
-  large.textContent = `Bills not paid monthly: ${formatCents(nonMonthlyCents)} a month`;
-
-  byTestId('set-aside').textContent = formatCents(summary.setAsideCents);
-  byTestId('set-aside-detail').textContent = bills.length
-    ? `Monthly share of ${bills.length === 1 ? 'your bill' : `all ${bills.length} bills`}.`
-    : 'Add bills to see your monthly total.';
+  const setAside = nonMonthlySetAside(bills);
+  byTestId('set-aside').textContent = formatCents(setAside.cents);
+  byTestId('set-aside-detail').textContent = !bills.length
+    ? 'Add bills to see how much to set aside.'
+    : setAside.count
+      ? `For ${plural(setAside.count, 'bill')} that ${setAside.count === 1 ? "doesn't" : "don't"} come every month.`
+      : 'All your bills come monthly or more often.';
+  const allBills = byTestId('set-aside-large');
+  allBills.hidden = bills.length === 0;
+  allBills.textContent = `All bills: ${formatCents(summary.setAsideCents)} a month`;
 
   return summary;
 }
@@ -98,11 +98,11 @@ export function renderBillRows({ doc, bills, todayIso }) {
     meta.append(element('span', 'bill-cadence', CADENCES[bill.cadence].label), next);
 
     const actions = element('div', 'bill-actions');
-    const edit = element('button', 'btn btn-quiet btn-small', 'Edit');
+    const edit = element('button', 'btn btn-ghost btn-small', 'Edit');
     edit.type = 'button';
     edit.setAttribute('aria-label', `Edit ${bill.name}`);
     edit.dataset.action = 'edit';
-    const remove = element('button', 'btn btn-danger-quiet btn-small', 'Delete');
+    const remove = element('button', 'btn btn-ghost btn-ghost-danger btn-small', 'Delete');
     remove.type = 'button';
     remove.setAttribute('aria-label', `Delete ${bill.name}`);
     remove.dataset.action = 'delete';

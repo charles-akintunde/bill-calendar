@@ -84,6 +84,8 @@ export function summary(page) {
     nextDetail: page.getByTestId('next-due-detail'),
     total: page.getByTestId('total-due'),
     setAside: page.getByTestId('set-aside'),
+    setAsideDetail: page.getByTestId('set-aside-detail'),
+    setAsideAll: page.getByTestId('set-aside-large'),
   };
 }
 
@@ -148,6 +150,10 @@ export async function downloadFrom(page, trigger) {
   const [download] = await Promise.all([page.waitForEvent('download'), trigger.click()]);
   const bytes = await readFile(await download.path());
   return { name: download.suggestedFilename(), bytes, text: bytes.toString('utf8') };
+}
+
+export async function openCsvHelp(page) {
+  await page.getByText('How to import a spreadsheet').click();
 }
 
 export async function chooseFile(page, inputId, name, text) {
